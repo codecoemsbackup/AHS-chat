@@ -38,12 +38,31 @@ function parseList(...values: Array<string | undefined>) {
   ));
 }
 
+function getNumberedEnvironmentValues(prefix: "GROQ_API_KEY" | "GROQ_MODEL") {
+  const numberedValues = Object.entries(process.env)
+    .flatMap(([name, value]) => {
+      const match = name.match(new RegExp(`^${prefix}_(\\d+)$`));
+      return match && value ? [{ index: Number(match[1]), value }] : [];
+    })
+    .sort((left, right) => left.index - right.index)
+    .map(({ value }) => value);
+  return numberedValues;
+}
+
 export function getGroqApiKeys() {
-  return parseList(process.env.GROQ_API_KEYS, process.env.GROQ_API_KEY);
+  return parseList(
+    ...getNumberedEnvironmentValues("GROQ_API_KEY"),
+    process.env.GROQ_API_KEYS,
+    process.env.GROQ_API_KEY,
+  );
 }
 
 export function getGroqModels() {
-  const configuredModels = parseList(process.env.GROQ_MODELS, process.env.GROQ_MODEL);
+  const configuredModels = parseList(
+    ...getNumberedEnvironmentValues("GROQ_MODEL"),
+    process.env.GROQ_MODELS,
+    process.env.GROQ_MODEL,
+  );
   const activeModels = configuredModels.filter((model) => !RETIRED_GROQ_MODELS.has(model));
   for (const retiredModel of configuredModels.filter((model) => RETIRED_GROQ_MODELS.has(model))) {
     console.warn(`Titan Bot is ignoring retired Groq model "${retiredModel}"`);
