@@ -52,7 +52,7 @@ import {
 import { appendStaffAuditLog, getStaffAuditLogs } from "./staffAuditLog";
 import {
   getGroqApiKeys,
-  getGroqModels,
+  getGroqModel,
   GroqFailoverError,
   requestGroqCompletion,
 } from "./groq";
@@ -759,7 +759,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       try {
         completion = await requestGroqCompletion(
           apiKeys,
-          getGroqModels(),
+          getGroqModel(),
           [
             {
               role: "system",

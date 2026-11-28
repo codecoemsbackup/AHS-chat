@@ -3,8 +3,8 @@ export const releases = [
     date: "November 28, 2026",
     title: "Titan Bot Groq failover",
     features: [
-      "Configure numbered Groq API keys and models (GROQ_API_KEY_1, GROQ_API_KEY_2, GROQ_MODEL_1, GROQ_MODEL_2, etc.) for automatic failover.",
-      "Comma- or newline-separated lists and the original GROQ_API_KEY and GROQ_MODEL settings remain supported.",
+      "Configure up to nine numbered Groq API keys (GROQ_API_KEY_1, GROQ_API_KEY_2, etc.) for automatic failover; every key uses the same configured model.",
+      "Comma- or newline-separated API key and model lists and the original GROQ_API_KEY and GROQ_MODEL settings remain supported.",
     ],
   },
   {
