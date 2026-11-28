@@ -50,6 +50,12 @@ import {
   saveUpload,
 } from "./fileUploads";
 import { appendStaffAuditLog, getStaffAuditLogs } from "./staffAuditLog";
+import {
+  getGroqApiKeys,
+  getGroqModels,
+  GroqFailoverError,
+  requestGroqCompletion,
+} from "./groq";
 
 const SERVER_ROOM = "server:main";
 const STAFF_ROOM = "server:main:staff";
@@ -741,116 +747,61 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const actor = await activeUser(req, res);
       if (!actor) return;
       const { content } = sendTitanBotMessageSchema.parse(req.body);
-      const apiKey = process.env.GROQ_API_KEY;
-      if (!apiKey) {
+      const apiKeys = getGroqApiKeys();
+      if (!apiKeys.length) {
         return res.status(503).json({
-          message: "Titan Bot is not set up yet. The server needs a GROQ_API_KEY.",
+          message: "Titan Bot is not set up yet. Configure GROQ_API_KEYS or GROQ_API_KEY on the server.",
         });
       }
 
       const history = await storage.getTitanBotMessages(actor.id, 20);
-      const defaultModel = "openai/gpt-oss-20b";
-      const configuredModel = process.env.GROQ_MODEL?.trim();
-      const retiredModels = new Set([
-        "llama-3.3-70b-versatile",
-        "llama-3.1-8b-instant",
-      ]);
-      const model = configuredModel && !retiredModels.has(configuredModel)
-        ? configuredModel
-        : defaultModel;
-      if (configuredModel && retiredModels.has(configuredModel)) {
-        console.warn(`Titan Bot is ignoring retired GROQ_MODEL "${configuredModel}"`);
-      }
-      const requestBody = JSON.stringify({
-        model,
-        messages: [
-          {
-            role: "system",
-            content:
-              "You are Titan Bot, a friendly, helpful assistant for students at Titans Academy. Keep replies clear, casual, and age-appropriate. Avoid emojis; only use one when it adds real meaning to the response, and never add one just for decoration or at the end by default. Format responses with Markdown when useful. Write simple arithmetic with readable symbols; for complex equations, use valid LaTeX between \\( and \\) or \\[ and \\] instead of showing the syntax as plain text. You do not have access to school schedules, grades, student records, or private chats. Never ask for passwords, verification codes, or sensitive personal information. If you do not know something, say so.",
-          },
-          ...history.map((message) => ({
-            role: message.role,
-            content: message.content,
-          })),
-          { role: "user", content },
-        ],
-        max_completion_tokens: 500,
-      });
-      let groqResponse: globalThis.Response | undefined;
-      let networkFailure = false;
-      for (let attempt = 0; attempt < 3; attempt += 1) {
-        try {
-          groqResponse = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-            method: "POST",
-            headers: {
-              Authorization: `Bearer ${apiKey}`,
-              "Content-Type": "application/json",
-            },
-            body: requestBody,
-            signal: AbortSignal.timeout(30_000),
-          });
-        } catch {
-          networkFailure = true;
-          if (attempt === 2) break;
-          await new Promise((resolve) => setTimeout(resolve, 500 * (attempt + 1)));
-          continue;
-        }
-
-        networkFailure = false;
-        if (groqResponse.ok || (groqResponse.status < 500 && groqResponse.status !== 429)) break;
-        if (attempt === 2) break;
-
-        const retryAfterSeconds = Number(groqResponse.headers.get("retry-after"));
-        const retryDelay = Number.isFinite(retryAfterSeconds) && retryAfterSeconds > 0
-          ? Math.min(retryAfterSeconds * 1000, 5000)
-          : 500 * (attempt + 1);
-        await new Promise((resolve) => setTimeout(resolve, retryDelay));
-      }
-
-      if (!groqResponse || networkFailure) {
-        console.error("Titan Bot provider request failed after retries");
-        return res.status(502).json({
-          message: "Titan Bot couldn't connect to Groq after a few tries. Please try again.",
-        });
-      }
-
-      if (!groqResponse.ok) {
-        console.error("Titan Bot provider returned an error after retries", groqResponse.status);
-        if (groqResponse.status === 429) {
-          return res.status(503).json({
-            message: "Titan Bot is busy right now because Groq is rate-limiting requests. Wait a bit and try again.",
-          });
-        }
-        if (groqResponse.status === 498) {
-          return res.status(503).json({
-            message: "Groq is at capacity right now. Wait a bit and try again.",
-          });
-        }
-        if (groqResponse.status === 401 || groqResponse.status === 403) {
-          return res.status(503).json({
-            message: "Titan Bot's Groq API key is invalid or unavailable. Please let the site owner know.",
-          });
-        }
-        if (groqResponse.status === 400 || groqResponse.status === 404) {
-          return res.status(503).json({
-            message: "Titan Bot's Groq model configuration was rejected. Please let the site owner know.",
-          });
-        }
-        return res.status(502).json({
-          message: "Groq is temporarily unavailable. Please try again in a little while.",
-        });
-      }
-
-      let completion: {
-        choices?: Array<{ message?: { content?: string | null } }>;
-      };
+      let completion: Awaited<ReturnType<typeof requestGroqCompletion>>;
       try {
-        completion = await groqResponse.json() as typeof completion;
-      } catch {
-        console.error("Titan Bot provider returned invalid JSON");
+        completion = await requestGroqCompletion(
+          apiKeys,
+          getGroqModels(),
+          [
+            {
+              role: "system",
+              content:
+                "You are Titan Bot, a friendly, helpful assistant for students at Titans Academy. Keep replies clear, casual, and age-appropriate. Avoid emojis; only use one when it adds real meaning to the response, and never add one just for decoration or at the end by default. Format responses with Markdown when useful. Write simple arithmetic with readable symbols; for complex equations, use valid LaTeX between \\( and \\) or \\[ and \\] instead of showing the syntax as plain text. You do not have access to school schedules, grades, student records, or private chats. Never ask for passwords, verification codes, or sensitive personal information. If you do not know something, say so.",
+            },
+            ...history.map((message) => ({
+              role: message.role,
+              content: message.content,
+            })),
+            { role: "user", content },
+          ],
+        );
+      } catch (error) {
+        if (!(error instanceof GroqFailoverError)) throw error;
+        console.error("Titan Bot exhausted Groq failover options", {
+          attempts: error.attempts,
+          failures: error.failures,
+        });
+        if (error.failures.some(({ status }) => status === 429 || status === 498)) {
+          return res.status(503).json({
+            message: "Titan Bot is busy because Groq is rate-limiting requests. Try again shortly.",
+          });
+        }
+        if (
+          error.failures.length > 0 &&
+          error.failures.every(({ status }) => status === 400 || status === 404)
+        ) {
+          return res.status(503).json({
+            message: "Titan Bot couldn't use any configured Groq models. Check GROQ_MODELS or GROQ_MODEL.",
+          });
+        }
+        if (
+          error.failures.length > 0 &&
+          error.failures.every(({ status }) => status === 401 || status === 403)
+        ) {
+          return res.status(503).json({
+            message: "Titan Bot couldn't authenticate with any configured Groq API keys. Check GROQ_API_KEYS.",
+          });
+        }
         return res.status(502).json({
-          message: "Groq returned an unreadable response. Please try again.",
+          message: "Titan Bot couldn't get a response from Groq using the configured keys and models. Please try again.",
         });
       }
       const reply = completion.choices?.[0]?.message?.content?.trim();

@@ -1,6 +1,14 @@
 export const releases = [
   {
     date: "November 27, 2026",
+    title: "Titan Bot Groq failover",
+    features: [
+      "Configure multiple Groq API keys and models; Titan Bot automatically tries alternatives when a key or model is unavailable.",
+      "Existing GROQ_API_KEY and GROQ_MODEL server settings remain supported.",
+    ],
+  },
+  {
+    date: "November 27, 2026",
     title: "Friend nickname display",
     features: [
       "Private friend nicknames now appear in direct message headers, message sender names, reply previews, and group chat member lists and messages; only you see your nicknames.",
