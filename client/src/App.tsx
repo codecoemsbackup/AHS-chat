@@ -22,6 +22,7 @@ import LoginPage from "@/pages/login";
 import SignupPage from "@/pages/signup";
 import FeaturesPage from "@/pages/features";
 import ContributePage from "@/pages/contribute";
+import ContributeRulesPage from "@/pages/contribute-rules";
 
 function Router() {
   const { isAuthenticated, isLoading } = useAuth();
@@ -63,7 +64,11 @@ function Router() {
   if (window.location.pathname === "/features") {
     return <FeaturesPage />;
   }
-  if (window.location.pathname === "/contribute") {
+  const pathname = window.location.pathname.replace(/\/+$/, "") || "/";
+  if (pathname === "/contribute/rules") {
+    return <ContributeRulesPage />;
+  }
+  if (pathname === "/contribute") {
     return <ContributePage />;
   }
 

@@ -13,7 +13,7 @@ export const releases = [
     date: "November 29, 2026",
     title: "Contribute page",
     features: [
-      "Open the new Contribute page from the home page; contribution information will be added soon.",
+      "Open Contribute from the home page or chat sidebar, then choose the Suggest rules card to submit or review rule suggestions.",
     ],
   },
   {
