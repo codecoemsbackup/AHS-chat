@@ -1,6 +1,14 @@
 export const releases = [
   {
     date: "November 29, 2026",
+    title: "Main website redirect",
+    features: [
+      "Visiting the site from another host redirects to https://ahs-chat.onrender.com and shows a notice.",
+      "Visitors who were logged in before being redirected see a notice that they may need to sign in again.",
+    ],
+  },
+  {
+    date: "November 29, 2026",
     title: "Local image and video backgrounds",
     features: [
       "Set an MP4 video as your website background; it plays muted and loops on this device.",

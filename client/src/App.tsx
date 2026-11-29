@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Switch, Route, useLocation } from "wouter";
+import { Switch, Route } from "wouter";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
@@ -23,24 +23,17 @@ import FeaturesPage from "@/pages/features";
 
 function Router() {
   const { user, isAuthenticated, isLoading } = useAuth();
-  const [location] = useLocation();
-  const isOldSite = window.location.origin === "https://ahs-chat-2d9a.onrender.com";
-  const [oldSiteReady, setOldSiteReady] = useState(!isOldSite);
+  const isMainSite = window.location.origin === "https://ahs-chat.onrender.com";
 
   useEffect(() => {
-    if (!isOldSite || isLoading) return;
-    if (user?.username?.toLowerCase() === "codecoems") {
-      setOldSiteReady(true);
-      return;
-    }
-    window.location.replace("https://ahs-chat-hd5w.onrender.com/?redirectedFromOldSite=1");
-  }, [isOldSite, isLoading, user?.username]);
+    if (isMainSite || isLoading) return;
+    const destination = new URL("https://ahs-chat.onrender.com");
+    destination.searchParams.set("redirectedFromOtherSite", "1");
+    if (isAuthenticated) destination.searchParams.set("wasLoggedIn", "1");
+    window.location.replace(destination.toString());
+  }, [isMainSite, isAuthenticated, isLoading]);
 
-  if (location === "/features") {
-    return <FeaturesPage />;
-  }
-
-  if (isLoading || !oldSiteReady) {
+  if (isLoading || !isMainSite) {
     return (
       <div className="flex min-h-dvh items-center justify-center">
         <div className="text-center space-y-3">
@@ -49,6 +42,10 @@ function Router() {
         </div>
       </div>
     );
+  }
+
+  if (window.location.pathname === "/features") {
+    return <FeaturesPage />;
   }
 
   return (
@@ -73,15 +70,18 @@ function Router() {
 
 function App() {
   const [showRedirectNotice, setShowRedirectNotice] = useState(false);
+  const [wasLoggedInBeforeRedirect, setWasLoggedInBeforeRedirect] = useState(false);
 
   useEffect(() => {
     const url = new URL(window.location.href);
     if (
-      url.origin === "https://ahs-chat-hd5w.onrender.com" &&
-      url.searchParams.get("redirectedFromOldSite") === "1"
+      url.origin === "https://ahs-chat.onrender.com" &&
+      url.searchParams.get("redirectedFromOtherSite") === "1"
     ) {
       setShowRedirectNotice(true);
-      url.searchParams.delete("redirectedFromOldSite");
+      setWasLoggedInBeforeRedirect(url.searchParams.get("wasLoggedIn") === "1");
+      url.searchParams.delete("redirectedFromOtherSite");
+      url.searchParams.delete("wasLoggedIn");
       window.history.replaceState(
         window.history.state,
         "",
@@ -99,10 +99,11 @@ function App() {
         <AlertDialog open={showRedirectNotice} onOpenChange={setShowRedirectNotice}>
           <AlertDialogContent>
             <AlertDialogHeader>
-              <AlertDialogTitle>You’ve been redirected to our new website</AlertDialogTitle>
+              <AlertDialogTitle>You’ve been redirected to the main website</AlertDialogTitle>
               <AlertDialogDescription>
-                Accounts from the old website aren’t available here. You’ll need to sign up
-                again to use this site.
+                {wasLoggedInBeforeRedirect
+                  ? "You were logged in on the previous website. You may need to sign in again here."
+                  : "You were redirected because this is not the main AHS Chat website."}
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
