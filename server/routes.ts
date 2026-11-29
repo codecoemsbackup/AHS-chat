@@ -45,6 +45,7 @@ import {
   isValidUsername,
 } from "@shared/schema";
 import {
+  isInlineAttachment,
   MAX_ATTACHMENT_BYTES,
   MAX_AVATAR_BYTES,
   UPLOAD_ROOT,
@@ -418,6 +419,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         "Content-Length": String(upload.size),
         "Cache-Control": "public, max-age=3600",
         "X-Content-Type-Options": "nosniff",
+        "Content-Disposition": `${isInlineAttachment(upload.mimeType) ? "inline" : "attachment"}; filename="${upload.originalName}"`,
       });
       res.send(upload.data);
     } catch (error) {

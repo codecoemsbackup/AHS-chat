@@ -25,6 +25,12 @@ const MIME_EXTENSIONS: Record<string, string> = {
 };
 
 const AVATAR_MIME_TYPES = new Set(["image/gif", "image/jpeg", "image/png", "image/webp"]);
+const INLINE_ATTACHMENT_MIME_TYPES = new Set([
+  "image/gif",
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+]);
 
 export interface SavedUpload {
   url: string;
@@ -44,21 +50,39 @@ function decodeDataUrl(dataUrl: unknown) {
   }
 
   const mimeType = match[1].toLowerCase();
-  const extension = MIME_EXTENSIONS[mimeType];
-  if (!extension) {
-    throw new Error("That file type is not supported");
+  if (!/^[a-z0-9!#$&^_.+-]{1,64}\/[a-z0-9!#$&^_.+-]{1,64}$/.test(mimeType)) {
+    throw new Error("The selected file has an invalid type");
   }
 
   const buffer = Buffer.from(match[2].replace(/\s/g, ""), "base64");
-  return { buffer, mimeType, extension };
+  return { buffer, mimeType };
 }
+
+function getFileExtension(originalName: unknown, mimeType: string) {
+  const knownExtension = MIME_EXTENSIONS[mimeType];
+  if (knownExtension) return knownExtension;
+  const providedExtension =
+    typeof originalName === "string" ? path.extname(path.basename(originalName)).slice(1) : "";
+  return /^[a-z0-9]{1,16}$/i.test(providedExtension) ? providedExtension.toLowerCase() : "bin";
+}
+
+function decodeUpload(dataUrl: unknown, originalName: unknown) {
+  const { buffer, mimeType } = decodeDataUrl(dataUrl);
+  return { buffer, mimeType, extension: getFileExtension(originalName, mimeType) };
+}
+
+function isInlineAttachment(mimeType: string) {
+  return INLINE_ATTACHMENT_MIME_TYPES.has(mimeType);
+}
+
+export { isInlineAttachment };
 
 export async function saveUpload(
   dataUrl: unknown,
   originalName: unknown,
   options: { kind: "avatar" | "attachment"; maxBytes: number },
 ): Promise<SavedUpload> {
-  const { buffer, mimeType, extension } = decodeDataUrl(dataUrl);
+  const { buffer, mimeType, extension } = decodeUpload(dataUrl, originalName);
   if (options.kind === "avatar" && !AVATAR_MIME_TYPES.has(mimeType)) {
     throw new Error("Profile pictures must be PNG, JPG, GIF, or WEBP images");
   }

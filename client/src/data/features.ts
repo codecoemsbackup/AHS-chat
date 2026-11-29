@@ -1,6 +1,14 @@
 export const releases = [
   {
     date: "November 29, 2026",
+    title: "Send any file type",
+    features: [
+      "Attach files of any type up to 8 MB in chat; supported GIF, JPG, PNG, and WEBP images keep their existing inline previews.",
+      "Other files, including unsupported image formats, appear as downloadable attachments instead of being rendered in chat.",
+    ],
+  },
+  {
+    date: "November 29, 2026",
     title: "Personal notes in direct messages",
     features: [
       "Open Your notes from the chat sidebar to send private messages to yourself and keep notes in your DM history.",

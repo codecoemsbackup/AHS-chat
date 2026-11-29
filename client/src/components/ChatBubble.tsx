@@ -295,7 +295,9 @@ export default function ChatBubble({
               download={attachment.name}
               className="mt-1 flex max-w-full items-center gap-2 rounded-lg border border-current/15 bg-background/50 p-2 text-left transition-colors hover:bg-background/80"
             >
-              {attachment.mimeType.startsWith("image/") ? (
+              {["image/gif", "image/jpeg", "image/png", "image/webp"].includes(
+                attachment.mimeType.toLowerCase(),
+              ) ? (
                 <img
                   src={attachment.url}
                   alt={attachment.name}
