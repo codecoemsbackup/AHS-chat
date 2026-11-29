@@ -3,7 +3,7 @@ export const releases = [
     date: "November 29, 2026",
     title: "Main website redirect",
     features: [
-      "Visiting another host redirects to https://ahs-chat.onrender.com; sign-ins transfer automatically from compatible deployments using a short-lived, single-use handoff.",
+      "Visiting another host redirects to https://ahs-chat.onrender.com; if you are signed in on a compatible deployment, you are automatically signed in on the main website using a short-lived, single-use handoff.",
       "The old ahs-chat-2d9a.onrender.com site does not transfer sign-ins and displays a notice to sign up on the main website.",
     ],
   },
