@@ -3,7 +3,7 @@ export const releases = [
     date: "November 29, 2026",
     title: "Rule suggestions and review",
     features: [
-      "Signed-in members can submit rule suggestions and track their review status on the Contribute page.",
+      "Open the Contribute page from the chat sidebar or home page to submit rule suggestions and track their review status.",
       "Owners can approve, deny, or approve an edited version with a required reason; submitters receive a popup until they acknowledge the decision.",
     ],
   },
