@@ -2022,7 +2022,7 @@ export default function ChatPage() {
             data-testid="link-contribute"
           >
             <Lightbulb className="h-4 w-4" aria-hidden="true" />
-            Suggest a rule
+            Contribute to the website
           </a>
           <div className="px-4 pb-2 pt-5">
             <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground">
