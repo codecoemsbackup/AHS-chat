@@ -16,13 +16,18 @@ export default function LandingPage() {
             <BrandLogo className="h-10 w-10 object-contain" />
             <span className="text-lg font-bold tracking-tight">AHS Chat</span>
           </a>
-          <Button
-            asChild
-            className="bg-primary text-primary-foreground shadow-md shadow-primary/20"
-            data-testid="button-signup"
-          >
-            <a href="/signup">Sign up</a>
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button asChild variant="outline">
+              <a href="/contribute">Contribute</a>
+            </Button>
+            <Button
+              asChild
+              className="bg-primary text-primary-foreground shadow-md shadow-primary/20"
+              data-testid="button-signup"
+            >
+              <a href="/signup">Sign up</a>
+            </Button>
+          </div>
         </div>
       </header>
 

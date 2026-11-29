@@ -1,6 +1,13 @@
 export const releases = [
   {
     date: "November 29, 2026",
+    title: "Contribute page",
+    features: [
+      "Open the new Contribute page from the home page; contribution information will be added soon.",
+    ],
+  },
+  {
+    date: "November 29, 2026",
     title: "Main website redirect",
     features: [
       "Visiting another host redirects to https://ahs-chat.onrender.com; if you are signed in on a compatible deployment, you are automatically signed in on the main website using a short-lived, single-use handoff.",

@@ -20,6 +20,7 @@ import ChatPage from "@/pages/chat";
 import LoginPage from "@/pages/login";
 import SignupPage from "@/pages/signup";
 import FeaturesPage from "@/pages/features";
+import ContributePage from "@/pages/contribute";
 
 function Router() {
   const { isAuthenticated, isLoading } = useAuth();
@@ -60,6 +61,9 @@ function Router() {
 
   if (window.location.pathname === "/features") {
     return <FeaturesPage />;
+  }
+  if (window.location.pathname === "/contribute") {
+    return <ContributePage />;
   }
 
   return (
