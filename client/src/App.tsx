@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Switch, Route } from "wouter";
-import { queryClient } from "./lib/queryClient";
+import { apiRequest, queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -22,16 +22,30 @@ import SignupPage from "@/pages/signup";
 import FeaturesPage from "@/pages/features";
 
 function Router() {
-  const { user, isAuthenticated, isLoading } = useAuth();
+  const { isAuthenticated, isLoading } = useAuth();
   const isMainSite = window.location.origin === "https://ahs-chat.onrender.com";
+  const isLegacySignupSite = window.location.origin === "https://ahs-chat-2d9a.onrender.com";
 
   useEffect(() => {
     if (isMainSite || isLoading) return;
-    const destination = new URL("https://ahs-chat.onrender.com");
-    destination.searchParams.set("redirectedFromOtherSite", "1");
-    if (isAuthenticated) destination.searchParams.set("wasLoggedIn", "1");
-    window.location.replace(destination.toString());
-  }, [isMainSite, isAuthenticated, isLoading]);
+    const redirectToMainSite = async () => {
+      const destination = new URL("https://ahs-chat.onrender.com");
+      destination.searchParams.set("redirectedFromOtherSite", "1");
+      if (isLegacySignupSite) {
+        destination.searchParams.set("requiresSignup", "1");
+      } else if (isAuthenticated) {
+        try {
+          const { token } = await apiRequest("/api/auth/handoff", "POST", {});
+          destination.hash = `authHandoff=${encodeURIComponent(token)}`;
+        } catch (error) {
+          console.error("Couldn't transfer sign-in to the main website", error);
+          destination.searchParams.set("signInTransferFailed", "1");
+        }
+      }
+      window.location.replace(destination.toString());
+    };
+    void redirectToMainSite();
+  }, [isMainSite, isLegacySignupSite, isAuthenticated, isLoading]);
 
   if (isLoading || !isMainSite) {
     return (
@@ -70,7 +84,9 @@ function Router() {
 
 function App() {
   const [showRedirectNotice, setShowRedirectNotice] = useState(false);
-  const [wasLoggedInBeforeRedirect, setWasLoggedInBeforeRedirect] = useState(false);
+  const [requiresSignup, setRequiresSignup] = useState(false);
+  const [signInTransferSucceeded, setSignInTransferSucceeded] = useState(false);
+  const [signInTransferFailed, setSignInTransferFailed] = useState(false);
 
   useEffect(() => {
     const url = new URL(window.location.href);
@@ -79,14 +95,31 @@ function App() {
       url.searchParams.get("redirectedFromOtherSite") === "1"
     ) {
       setShowRedirectNotice(true);
-      setWasLoggedInBeforeRedirect(url.searchParams.get("wasLoggedIn") === "1");
+      const needsSignup = url.searchParams.get("requiresSignup") === "1";
+      const transferFailed = url.searchParams.get("signInTransferFailed") === "1";
+      const handoffToken = url.hash.match(/^#authHandoff=([a-f0-9]{64})$/i)?.[1];
+      setRequiresSignup(needsSignup);
+      setSignInTransferFailed(transferFailed);
       url.searchParams.delete("redirectedFromOtherSite");
-      url.searchParams.delete("wasLoggedIn");
+      url.searchParams.delete("requiresSignup");
+      url.searchParams.delete("signInTransferFailed");
+      url.hash = "";
       window.history.replaceState(
         window.history.state,
         "",
         `${url.pathname}${url.search}${url.hash}`,
       );
+      if (handoffToken && !needsSignup) {
+        void apiRequest("/api/auth/handoff/redeem", "POST", { token: handoffToken })
+          .then((user) => {
+            queryClient.setQueryData(["/api/auth/user"], user);
+            setSignInTransferSucceeded(true);
+          })
+          .catch((error: unknown) => {
+            console.error("Couldn't complete sign-in on the main website", error);
+            setSignInTransferFailed(true);
+          });
+      }
     }
   }, []);
 
@@ -101,9 +134,13 @@ function App() {
             <AlertDialogHeader>
               <AlertDialogTitle>You’ve been redirected to the main website</AlertDialogTitle>
               <AlertDialogDescription>
-                {wasLoggedInBeforeRedirect
-                  ? "You were logged in on the previous website. You may need to sign in again here."
-                  : "You were redirected because this is not the main AHS Chat website."}
+                {requiresSignup
+                  ? "You have to sign up on the main website to continue from the old 2d9a website."
+                  : signInTransferSucceeded
+                    ? "You were signed in on the previous website and are now signed in on the main website."
+                    : signInTransferFailed
+                      ? "We couldn't transfer your sign-in. Please sign in on the main website."
+                      : "You were redirected because this is not the main AHS Chat website."}
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>

@@ -56,6 +56,7 @@ import {
   GroqFailoverError,
   requestGroqCompletion,
 } from "./groq";
+import { consumeAuthHandoff, createAuthHandoff } from "./authHandoff";
 
 const SERVER_ROOM = "server:main";
 const STAFF_ROOM = "server:main:staff";
@@ -299,6 +300,50 @@ export async function registerRoutes(app: Express): Promise<Server> {
       available: !existing,
       reason: existing ? "That username is already taken." : "Username is available.",
     });
+  });
+
+  app.post("/api/auth/handoff", isAuthenticated, async (req: any, res: Response) => {
+    try {
+      res.set("Cache-Control", "no-store");
+      const requestOrigin = `${req.protocol}://${req.get("host")}`;
+      if (req.get("origin") !== requestOrigin) {
+        return res.status(403).json({ message: "Auth handoff must be requested from this site" });
+      }
+      const actor = await activeUser(req, res, false);
+      if (!actor) return;
+      res.json({ token: await createAuthHandoff(actor.id) });
+    } catch (error) {
+      sendError(res, error, "Failed to start sign-in transfer", 500);
+    }
+  });
+
+  app.post("/api/auth/handoff/redeem", async (req: any, res: Response) => {
+    try {
+      res.set("Cache-Control", "no-store");
+      if (req.get("origin") !== "https://ahs-chat.onrender.com") {
+        return res.status(403).json({ message: "Sign-in transfers are only accepted on the main website" });
+      }
+      const token = req.body?.token;
+      if (typeof token !== "string" || !/^[a-f0-9]{64}$/i.test(token)) {
+        return res.status(400).json({ message: "Invalid or expired sign-in transfer" });
+      }
+      const userId = await consumeAuthHandoff(token);
+      if (!userId) {
+        return res.status(401).json({ message: "This sign-in transfer has expired or was already used" });
+      }
+      const user = await storage.getUser(userId);
+      if (!user || await storage.isUserBanned(userId)) {
+        return res.status(403).json({ message: "This account cannot sign in to the main website" });
+      }
+      await new Promise<void>((resolve, reject) => {
+        req.login(createLocalSessionUser(user), (error: any) =>
+          error ? reject(error) : resolve(),
+        );
+      });
+      res.json(publicUser(user, user));
+    } catch (error) {
+      sendError(res, error, "Failed to complete sign-in transfer", 500);
+    }
   });
 
   app.post("/api/auth/local/signup", async (req: any, res: Response) => {

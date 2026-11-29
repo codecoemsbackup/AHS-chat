@@ -2,6 +2,7 @@ import express, { type Request, Response, NextFunction } from "express";
 import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
 import { storage } from "./storage";
+import { ensureAuthHandoffSchema } from "./authHandoff";
 
 const app = express();
 
@@ -50,6 +51,7 @@ app.use((req, res, next) => {
 
 (async () => {
   await storage.ensureDmSchema();
+  await ensureAuthHandoffSchema();
   await storage.ensureFavoriteGifsSchema();
   await storage.ensureSiteAnnouncementSchema();
   await storage.ensureFriendsAndGroupChatsSchema();
