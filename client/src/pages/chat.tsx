@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState }
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   Hash,
+  StickyNote,
   ClipboardCheck,
   Megaphone,
   LockKeyhole,
@@ -202,6 +203,7 @@ function decodePathSegment(segment: string) {
 
 export default function ChatPage() {
   const { user, isLoading: authLoading } = useAuth();
+  const currentUserId = user?.id ?? "";
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [location, setLocation] = useLocation();
@@ -1320,10 +1322,19 @@ export default function ChatPage() {
         Boolean(message.attachmentUrl),
     );
 
-  const friends = dmConversations.filter((conversation) => conversation.status === "accepted");
-  const messageRequests = dmConversations.filter((conversation) => conversation.status === "pending");
+  const friends = dmConversations.filter(
+    (conversation) => conversation.status === "accepted" && conversation.peer.id !== currentUserId,
+  );
+  const messageRequests = dmConversations.filter(
+    (conversation) => conversation.status === "pending" && conversation.peer.id !== currentUserId,
+  );
+  const selfNotesConversation = dmConversations.find(
+    (conversation) => conversation.peer.id === currentUserId && conversation.status === "accepted",
+  );
   const renderDmConversation = (conversation: DmConversationWithPeer) => {
-    const peerName = conversation.id === TITAN_BOT_ID
+    const peerName = conversation.peer.id === currentUserId
+      ? "Your notes"
+      : conversation.id === TITAN_BOT_ID
       ? "Titan Bot"
       : conversation.peer.nickname ||
       conversation.peer.username ||
@@ -1458,6 +1469,42 @@ export default function ChatPage() {
     } catch (error: any) {
       toast({
         title: "Couldn't start direct message",
+        description: error.message || "Please try again.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const openSelfNotes = async () => {
+    if (!user) {
+      toast({
+        title: "Couldn't open your notes",
+        description: "Sign in and try again.",
+        variant: "destructive",
+      });
+      return;
+    }
+    if (selfNotesConversation) {
+      setSelectedGroupChatId(null);
+      setLocation(getDmPath(selfNotesConversation));
+      setMobileNavigationOpen(false);
+      return;
+    }
+    try {
+      const conversation: DmConversationWithPeer = await apiRequest("/api/dms", "POST", {
+        recipientId: user.id,
+      });
+      queryClient.setQueryData<DmConversationWithPeer[]>(["/api/dms"], (current) =>
+        current
+          ? [conversation, ...current.filter((item) => item.id !== conversation.id)]
+          : [conversation],
+      );
+      setSelectedGroupChatId(null);
+      setLocation(getDmPath(conversation));
+      setMobileNavigationOpen(false);
+    } catch (error: any) {
+      toast({
+        title: "Couldn't open your notes",
         description: error.message || "Please try again.",
         variant: "destructive",
       });
@@ -2103,6 +2150,23 @@ export default function ChatPage() {
             </div>
             <div className="space-y-1 pb-2">
               {titanBotConversation && renderDmConversation(titanBotConversation)}
+            </div>
+            <div className="mb-2 mt-4 flex items-center justify-between px-3 text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground">
+              <span>Your notes</span>
+            </div>
+            <div className="space-y-1 pb-2">
+              {selfNotesConversation ? (
+                renderDmConversation(selfNotesConversation)
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => void openSelfNotes()}
+                  className="channel-nav-item flex w-full items-center gap-2 px-3 text-left text-sm font-medium text-muted-foreground hover:bg-sidebar-accent/70 hover:text-sidebar-accent-foreground"
+                >
+                  <StickyNote className="h-4 w-4 shrink-0" />
+                  <span className="truncate">Open your private notes</span>
+                </button>
+              )}
             </div>
             <div className="mb-2 mt-4 flex items-center justify-between px-3 text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground">
               <span>Friends</span>

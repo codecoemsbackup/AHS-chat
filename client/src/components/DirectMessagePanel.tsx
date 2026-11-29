@@ -55,10 +55,13 @@ export default function DirectMessagePanel({
   const previousMessagesRef = useRef<{ conversationId: string; lastMessageId?: string }>({
     conversationId: conversation.id,
   });
-  const peerName = conversation.peer.nickname ||
-    conversation.peer.username ||
-    conversation.peer.firstName ||
-    "Member";
+  const isSelfConversation = conversation.peer.id === currentUserId;
+  const peerName = isSelfConversation
+    ? "Your notes"
+    : conversation.peer.nickname ||
+      conversation.peer.username ||
+      conversation.peer.firstName ||
+      "Member";
   const messagesUrl = `/api/dms/${conversation.id}/messages`;
   const { data: messagePage, isLoading } = useQuery<MessagePage<DmMessageWithSender>>({
     queryKey: [messagesUrl],
@@ -300,11 +303,13 @@ export default function DirectMessagePanel({
             <CodeCoemsCrown username={conversation.peer.username} />
           </h1>
           <p className="text-xs text-muted-foreground">
-            {conversation.peer.customStatus ||
+            {isSelfConversation
+              ? "Private notes only you can see"
+              : conversation.peer.customStatus ||
               (conversation.status === "accepted" ? "Direct message" : "Direct message request")}
           </p>
         </div>
-        {conversation.status === "accepted" && (
+        {conversation.status === "accepted" && !isSelfConversation && (
           <Button
             variant="ghost"
             size="icon"

@@ -1979,7 +1979,13 @@ export class DatabaseStorage implements IStorage {
       );
 
     let conversation = existing;
-    if (conversation?.status === "declined" || conversation?.status === "cancelled") {
+    if (requesterId === peerId && conversation && conversation.status !== "accepted") {
+      [conversation] = await db
+        .update(dmConversations)
+        .set({ requesterId, status: "accepted", updatedAt: new Date() })
+        .where(eq(dmConversations.id, conversation.id))
+        .returning();
+    } else if (conversation?.status === "declined" || conversation?.status === "cancelled") {
       [conversation] = await db
         .update(dmConversations)
         .set({ requesterId, status: "pending", updatedAt: new Date() })
@@ -1988,7 +1994,12 @@ export class DatabaseStorage implements IStorage {
     } else if (!conversation) {
       const [created] = await db
         .insert(dmConversations)
-        .values({ participantOneId, participantTwoId, requesterId })
+        .values({
+          participantOneId,
+          participantTwoId,
+          requesterId,
+          ...(requesterId === peerId ? { status: "accepted" } : {}),
+        })
         .onConflictDoNothing()
         .returning();
       conversation = created;

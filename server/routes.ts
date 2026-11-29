@@ -1272,9 +1272,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const actor = await activeUser(req, res);
       if (!actor) return;
       const { recipientId } = createDmConversationSchema.parse(req.body);
-      if (recipientId === actor.id) {
-        return res.status(400).json({ message: "You cannot message yourself" });
-      }
       const recipient = await storage.getUser(recipientId);
       if (!recipient || (await storage.isUserBanned(recipientId))) {
         return res.status(404).json({ message: "Member not found" });

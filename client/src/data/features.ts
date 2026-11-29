@@ -1,6 +1,14 @@
 export const releases = [
   {
     date: "November 29, 2026",
+    title: "Personal notes in direct messages",
+    features: [
+      "Open Your notes from the chat sidebar to send private messages to yourself and keep notes in your DM history.",
+      "Your notes are separate from friend requests and do not show friend nickname controls.",
+    ],
+  },
+  {
+    date: "November 29, 2026",
     title: "Rule suggestions and review",
     features: [
       "Open the Contribute page from the chat sidebar or home page to submit rule suggestions and track their review status.",

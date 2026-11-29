@@ -8,6 +8,8 @@ Members can send friend requests from the member list. Pending requests remain v
 
 Accepted friends can be given a private nickname that only the person who set it can see. You can also create named group chats with at least two accepted friends; group messages are available to every group member, and the group creator can change its name or picture and delete the group.
 
+Use **Your notes** in the chat sidebar to open a private direct-message conversation with yourself for notes and reminders.
+
 Signed-in chat routes use `/server/<channel>` for channels, `/dms/<username>` for direct messages, and `/groups/<id>` for group chats. The root route redirects to the default channel.
 
 Anyone can view `/features` for the feature list and dated patch notes. Add new releases at the top of the releases list in `client/src/pages/features.tsx`.
