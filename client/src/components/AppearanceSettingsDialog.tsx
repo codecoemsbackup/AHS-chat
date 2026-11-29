@@ -8,7 +8,6 @@ import { ImagePlus, Trash2, X } from "lucide-react";
 import {
   clearLocalBackground,
   hasLocalBackground,
-  MAX_LOCAL_BACKGROUND_BYTES,
   saveLocalBackground,
 } from "@/lib/localBackground";
 import {
@@ -184,14 +183,13 @@ export default function AppearanceSettingsDialog({
           <div>
             <p className="text-sm font-medium">Website background</p>
             <p className="text-xs text-muted-foreground">
-              Stored only in this browser. PNG, JPEG, WebP, or GIF, up to{" "}
-              {MAX_LOCAL_BACKGROUND_BYTES / (1024 * 1024)} MB.
+              Stored only in this browser. Choose an image or MP4 video; size is limited by available browser storage.
             </p>
           </div>
           <input
             ref={backgroundInputRef}
             type="file"
-            accept="image/png,image/jpeg,image/webp,image/gif"
+            accept="image/png,image/jpeg,image/webp,image/gif,video/mp4"
             className="hidden"
             onChange={(event) => void changeBackground(event)}
           />

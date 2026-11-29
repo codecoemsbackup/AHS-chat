@@ -1,10 +1,16 @@
 const DATABASE_NAME = "ahs-chat-local-settings";
 const STORE_NAME = "settings";
 const BACKGROUND_KEY = "website-background";
-const ALLOWED_IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/webp", "image/gif"]);
-export const MAX_LOCAL_BACKGROUND_BYTES = 10 * 1024 * 1024;
+const ALLOWED_BACKGROUND_TYPES = new Set([
+  "image/png",
+  "image/jpeg",
+  "image/webp",
+  "image/gif",
+  "video/mp4",
+]);
 
 let currentObjectUrl: string | null = null;
+let currentVideo: HTMLVideoElement | null = null;
 
 function openDatabase(): Promise<IDBDatabase> {
   if (!("indexedDB" in window)) {
@@ -23,23 +29,33 @@ function openDatabase(): Promise<IDBDatabase> {
 
 function applyBackground(image: Blob | null) {
   const root = document.documentElement;
+  currentVideo?.remove();
+  currentVideo = null;
   if (currentObjectUrl) URL.revokeObjectURL(currentObjectUrl);
   currentObjectUrl = image ? URL.createObjectURL(image) : null;
 
-  if (currentObjectUrl) {
+  if (currentObjectUrl && image?.type === "video/mp4") {
+    currentVideo = document.createElement("video");
+    currentVideo.id = "local-background-video";
+    currentVideo.src = currentObjectUrl;
+    currentVideo.autoplay = true;
+    currentVideo.muted = true;
+    currentVideo.loop = true;
+    currentVideo.playsInline = true;
+    document.body.prepend(currentVideo);
+    root.style.removeProperty("--local-background-image");
+  } else if (currentObjectUrl) {
     root.style.setProperty("--local-background-image", `url("${currentObjectUrl}")`);
   } else {
     root.style.removeProperty("--local-background-image");
   }
   root.classList.toggle("has-local-background", currentObjectUrl !== null);
+  root.classList.toggle("has-local-background-video", currentVideo !== null);
 }
 
 export async function saveLocalBackground(file: File): Promise<void> {
-  if (!ALLOWED_IMAGE_TYPES.has(file.type)) {
-    throw new Error("Choose a PNG, JPEG, WebP, or GIF image");
-  }
-  if (file.size > MAX_LOCAL_BACKGROUND_BYTES) {
-    throw new Error("Choose an image smaller than 10 MB");
+  if (!ALLOWED_BACKGROUND_TYPES.has(file.type)) {
+    throw new Error("Choose a PNG, JPEG, WebP, GIF, or MP4 file");
   }
 
   const database = await openDatabase();
@@ -52,14 +68,21 @@ export async function saveLocalBackground(file: File): Promise<void> {
     };
     transaction.onerror = () => {
       database.close();
-      reject(transaction.error || new Error("Couldn't save the local background"));
+      reject(localStorageError(transaction.error, "Couldn't save the local background"));
     };
     transaction.onabort = () => {
       database.close();
-      reject(transaction.error || new Error("Couldn't save the local background"));
+      reject(localStorageError(transaction.error, "Couldn't save the local background"));
     };
   });
   applyBackground(file);
+}
+
+function localStorageError(error: DOMException | null, fallbackMessage: string) {
+  if (error?.name === "QuotaExceededError") {
+    return new Error("The browser is out of local storage space. Free up browser storage and try again.");
+  }
+  return error || new Error(fallbackMessage);
 }
 
 export async function clearLocalBackground(): Promise<void> {

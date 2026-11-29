@@ -1,5 +1,13 @@
 export const releases = [
   {
+    date: "November 29, 2026",
+    title: "Local image and video backgrounds",
+    features: [
+      "Set an MP4 video as your website background; it plays muted and loops on this device.",
+      "Local image and video backgrounds have no app-imposed size limit and use the browser's available storage.",
+    ],
+  },
+  {
     date: "November 28, 2026",
     title: "Titan Bot Groq failover",
     features: [

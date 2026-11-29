@@ -28,7 +28,7 @@ On Render, attach a Persistent Disk mounted at `/var/data` and set `MESSAGE_ARCH
 
 Audit events are stored as a JSON array in `logs.json` under `MESSAGE_ARCHIVE_DIR` (or `./data` when it is unset), not in the database. The log includes message deletions and reactions, admin messages and polls, channel changes, admin/owner permission changes, member renames and bans, and group-chat management. Both the private `#staff` channel and the dedicated admin-only, read-only `#audit-log` channel show the full history and event details. Existing `staff-audit-logs.jsonl` entries are carried forward when the new log file is first written. Use the persistent disk setting above to keep these logs across deployments.
 
-Users can personalize the app accent and their username display color independently from the Appearance settings.
+Users can personalize the app accent and their username display color independently from the Appearance settings. A local website background can be an image or MP4 video; it is stored only in that browser with no app-imposed file size limit, subject to the browser's available storage quota.
 
 Owners can appoint or remove admins. Only CodeCoems can appoint or remove owners; admins cannot delegate admin access.
 
