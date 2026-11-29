@@ -92,8 +92,26 @@ export const ruleSuggestions = pgTable(
   ],
 );
 
+export const publishedRules = pgTable(
+  "published_rules",
+  {
+    id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+    content: text("content").notNull(),
+    sourceSuggestionId: varchar("source_suggestion_id")
+      .references(() => ruleSuggestions.id, { onDelete: "set null" })
+      .unique(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (table) => [index("published_rules_created_idx").on(table.createdAt)],
+);
+
 export const createRuleSuggestionSchema = z.object({
   suggestion: z.string().trim().min(10).max(2000),
+});
+
+export const ruleContentSchema = z.object({
+  content: z.string().trim().min(1).max(2000),
 });
 
 export const reviewRuleSuggestionSchema = z.object({
@@ -649,6 +667,7 @@ export type User = typeof users.$inferSelect;
 export type Server = typeof servers.$inferSelect;
 export type SiteAnnouncement = typeof siteAnnouncements.$inferSelect;
 export type RuleSuggestion = typeof ruleSuggestions.$inferSelect;
+export type PublishedRule = typeof publishedRules.$inferSelect;
 export type FavoriteGif = typeof favoriteGifs.$inferSelect;
 export type FavoriteGifInput = z.infer<typeof favoriteGifInputSchema>;
 export type Channel = typeof channels.$inferSelect;

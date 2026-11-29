@@ -3,6 +3,7 @@ import {
   favoriteGifs,
   siteAnnouncements,
   ruleSuggestions,
+  publishedRules,
   users,
   servers,
   channels,
@@ -23,6 +24,7 @@ import {
   type UpsertUser,
   type SiteAnnouncement,
   type RuleSuggestion,
+  type PublishedRule,
   type FavoriteGif,
   type FavoriteGifInput,
   type Server,
@@ -215,6 +217,11 @@ export interface IStorage {
     reason: string,
     approvedText: string | null,
   ): Promise<RuleSuggestion | undefined>;
+  ensurePublishedRulesSchema(): Promise<void>;
+  getPublishedRules(): Promise<PublishedRule[]>;
+  createPublishedRule(content: string): Promise<PublishedRule>;
+  updatePublishedRule(ruleId: string, content: string): Promise<PublishedRule | undefined>;
+  deletePublishedRule(ruleId: string): Promise<boolean>;
   getUser(id: string): Promise<User | undefined>;
   upsertUser(user: UpsertUser): Promise<User>;
   getUserByUsername(username: string): Promise<User | undefined>;
@@ -394,6 +401,53 @@ export class DatabaseStorage implements IStorage {
       ON rule_suggestions (status, created_at)`);
   }
 
+  async ensurePublishedRulesSchema(): Promise<void> {
+    await db.execute(sql`CREATE TABLE IF NOT EXISTS published_rules (
+      id varchar PRIMARY KEY DEFAULT gen_random_uuid(),
+      content text NOT NULL,
+      source_suggestion_id varchar UNIQUE REFERENCES rule_suggestions(id) ON DELETE SET NULL,
+      created_at timestamp NOT NULL DEFAULT now(),
+      updated_at timestamp NOT NULL DEFAULT now()
+    )`);
+    await db.execute(sql`CREATE INDEX IF NOT EXISTS published_rules_created_idx
+      ON published_rules (created_at)`);
+    await db.execute(sql`INSERT INTO published_rules (
+      content, source_suggestion_id, created_at, updated_at
+    )
+    SELECT
+      CASE WHEN status = 'approved_edited' THEN approved_text ELSE suggestion END,
+      id,
+      COALESCE(resolved_at, created_at),
+      COALESCE(resolved_at, created_at)
+    FROM rule_suggestions
+    WHERE status IN ('approved', 'approved_edited')
+    ON CONFLICT (source_suggestion_id) DO NOTHING`);
+  }
+
+  async getPublishedRules(): Promise<PublishedRule[]> {
+    return db.select().from(publishedRules).orderBy(asc(publishedRules.createdAt), asc(publishedRules.id));
+  }
+
+  async createPublishedRule(content: string): Promise<PublishedRule> {
+    const [created] = await db.insert(publishedRules).values({ content }).returning();
+    return created;
+  }
+
+  async updatePublishedRule(ruleId: string, content: string): Promise<PublishedRule | undefined> {
+    const [updated] = await db.update(publishedRules)
+      .set({ content, updatedAt: new Date() })
+      .where(eq(publishedRules.id, ruleId))
+      .returning();
+    return updated;
+  }
+
+  async deletePublishedRule(ruleId: string): Promise<boolean> {
+    const deleted = await db.delete(publishedRules)
+      .where(eq(publishedRules.id, ruleId))
+      .returning({ id: publishedRules.id });
+    return deleted.length > 0;
+  }
+
   async createRuleSuggestion(userId: string, suggestion: string): Promise<RuleSuggestion> {
     const [created] = await db.insert(ruleSuggestions).values({ userId, suggestion }).returning();
     return created;
@@ -453,20 +507,29 @@ export class DatabaseStorage implements IStorage {
     reason: string,
     approvedText: string | null,
   ): Promise<RuleSuggestion | undefined> {
-    const [updated] = await db.update(ruleSuggestions)
-      .set({
-        status,
-        resolutionReason: reason,
-        approvedText: status === "approved_edited" ? approvedText : null,
-        noticeDismissed: false,
-        resolvedAt: new Date(),
-      })
-      .where(and(
-        eq(ruleSuggestions.id, suggestionId),
-        eq(ruleSuggestions.status, "pending"),
-      ))
-      .returning();
-    return updated;
+    return db.transaction(async (transaction) => {
+      const [updated] = await transaction.update(ruleSuggestions)
+        .set({
+          status,
+          resolutionReason: reason,
+          approvedText: status === "approved_edited" ? approvedText : null,
+          noticeDismissed: false,
+          resolvedAt: new Date(),
+        })
+        .where(and(
+          eq(ruleSuggestions.id, suggestionId),
+          eq(ruleSuggestions.status, "pending"),
+        ))
+        .returning();
+      if (!updated) return undefined;
+      if (status === "approved" || status === "approved_edited") {
+        await transaction.insert(publishedRules).values({
+          content: status === "approved_edited" ? approvedText! : updated.suggestion,
+          sourceSuggestionId: updated.id,
+        });
+      }
+      return updated;
+    });
   }
 
   async getSiteAnnouncement(): Promise<SiteAnnouncement | undefined> {

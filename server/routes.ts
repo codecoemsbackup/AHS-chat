@@ -37,6 +37,7 @@ import {
   siteAnnouncementInputSchema,
   createRuleSuggestionSchema,
   reviewRuleSuggestionSchema,
+  ruleContentSchema,
   createPollSchema,
   voteOnPollSchema,
   messagePaginationSchema,
@@ -169,6 +170,54 @@ function isAllowedFavoriteGifUrl(value: string) {
 
 export async function registerRoutes(app: Express): Promise<Server> {
   await setupAuth(app);
+  app.get("/api/rules", async (_req, res: Response) => {
+    try {
+      res.set("Cache-Control", "no-store");
+      res.json(await storage.getPublishedRules());
+    } catch (error) {
+      sendError(res, error, "Failed to fetch published rules", 500);
+    }
+  });
+
+  app.post("/api/rules", isAuthenticated, async (req: any, res: Response) => {
+    try {
+      const actor = await activeUser(req, res, false);
+      if (!actor) return;
+      if (!actor.isOwner) return res.status(403).json({ message: "Owner permission required" });
+      const parsed = ruleContentSchema.parse(req.body);
+      res.status(201).json(await storage.createPublishedRule(parsed.content));
+    } catch (error) {
+      sendError(res, error, "Failed to add rule");
+    }
+  });
+
+  app.patch("/api/rules/:ruleId", isAuthenticated, async (req: any, res: Response) => {
+    try {
+      const actor = await activeUser(req, res, false);
+      if (!actor) return;
+      if (!actor.isOwner) return res.status(403).json({ message: "Owner permission required" });
+      const parsed = ruleContentSchema.parse(req.body);
+      const updated = await storage.updatePublishedRule(req.params.ruleId, parsed.content);
+      if (!updated) return res.status(404).json({ message: "Rule not found" });
+      res.json(updated);
+    } catch (error) {
+      sendError(res, error, "Failed to update rule");
+    }
+  });
+
+  app.delete("/api/rules/:ruleId", isAuthenticated, async (req: any, res: Response) => {
+    try {
+      const actor = await activeUser(req, res, false);
+      if (!actor) return;
+      if (!actor.isOwner) return res.status(403).json({ message: "Owner permission required" });
+      const deleted = await storage.deletePublishedRule(req.params.ruleId);
+      if (!deleted) return res.status(404).json({ message: "Rule not found" });
+      res.json({ deleted: true });
+    } catch (error) {
+      sendError(res, error, "Failed to delete rule", 500);
+    }
+  });
+
   app.get("/api/rule-suggestions/mine", isAuthenticated, async (req: any, res: Response) => {
     try {
       const actor = await activeUser(req, res, false);
@@ -2028,9 +2077,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
           socket.emit("message:error", { error: "The audit log channel is read-only" });
           return;
         }
-        const adminOnlyChannel = ["rules", "announcements", "polls", "staff", "audit-log"].includes(
+        const adminOnlyChannel = ["announcements", "polls", "staff", "audit-log"].includes(
           channel.name.trim().toLowerCase(),
         );
+        if (channel.name.trim().toLowerCase() === "rules") {
+          socket.emit("message:error", { error: "The rules channel is read-only" });
+          return;
+        }
         if (!sender || (adminOnlyChannel && !sender.isAdmin)) {
           socket.emit("message:error", {
             error: adminOnlyChannel

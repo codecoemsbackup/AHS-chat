@@ -8,6 +8,7 @@ import {
   Plus,
   Shield,
   ShieldCheck,
+  ScrollText,
   Trash2,
   UserRound,
   UserRoundX,
@@ -29,7 +30,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import CodeCoemsCrown from "@/components/CodeCoemsCrown";
-import type { Channel, SiteAnnouncement, User } from "@shared/schema";
+import type { Channel, PublishedRule, SiteAnnouncement, User } from "@shared/schema";
 
 export type ServerMember = User & {
   isBanned: boolean;
@@ -51,7 +52,7 @@ export default function ServerSettingsDialog({
   members,
   actor,
 }: ServerSettingsDialogProps) {
-  const [tab, setTab] = useState<"channels" | "members" | "announcement">("channels");
+  const [tab, setTab] = useState<"channels" | "members" | "announcement" | "rules">("channels");
   const [channelName, setChannelName] = useState("");
   const [channelDescription, setChannelDescription] = useState("");
   const [editingChannel, setEditingChannel] = useState<string | null>(null);
@@ -205,6 +206,15 @@ export default function ServerSettingsDialog({
               className="rounded-b-none"
             >
               <Megaphone className="mr-2 h-4 w-4" /> Announcement
+            </Button>
+          )}
+          {actor.isOwner && (
+            <Button
+              variant={tab === "rules" ? "secondary" : "ghost"}
+              onClick={() => setTab("rules")}
+              className="rounded-b-none"
+            >
+              <ScrollText className="mr-2 h-4 w-4" /> Rules
             </Button>
           )}
         </div>
@@ -390,12 +400,162 @@ export default function ServerSettingsDialog({
                 ))}
               </div>
             </div>
-          ) : canAssignOwners ? (
+          ) : tab === "announcement" && canAssignOwners ? (
             <SiteAnnouncementSettings />
+          ) : tab === "rules" && actor.isOwner ? (
+            <RulesSettings />
           ) : null}
         </ScrollArea>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function RulesSettings() {
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const [newRule, setNewRule] = useState("");
+  const [editingRuleId, setEditingRuleId] = useState<string | null>(null);
+  const [editingContent, setEditingContent] = useState("");
+  const [saving, setSaving] = useState(false);
+  const { data: rules = [], isLoading, isError, refetch } = useQuery<PublishedRule[]>({
+    queryKey: ["/api/rules"],
+  });
+
+  const saveRule = async (action: () => Promise<unknown>, message: string) => {
+    if (saving) return false;
+    setSaving(true);
+    try {
+      await action();
+      await queryClient.invalidateQueries({ queryKey: ["/api/rules"] });
+      toast({ title: "Rules updated", description: message });
+      return true;
+    } catch (error: unknown) {
+      toast({
+        title: "Couldn't update rules",
+        description: error instanceof Error ? error.message : "Please try again.",
+        variant: "destructive",
+      });
+      return false;
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const addRule = (event: React.FormEvent) => {
+    event.preventDefault();
+    const content = newRule.trim();
+    if (!content) return;
+    void saveRule(
+      () => apiRequest("/api/rules", "POST", { content }),
+      "The rule is now published.",
+    ).then((saved) => {
+      if (saved) setNewRule("");
+    });
+  };
+
+  const updateRule = (ruleId: string) => {
+    const content = editingContent.trim();
+    if (!content) return;
+    void saveRule(
+      () => apiRequest(`/api/rules/${ruleId}`, "PATCH", { content }),
+      "The rule was saved.",
+    ).then((saved) => {
+      if (saved) setEditingRuleId(null);
+    });
+  };
+
+  const deleteRule = (rule: PublishedRule) => {
+    if (!window.confirm("Remove this published rule?")) return;
+    void saveRule(
+      () => apiRequest(`/api/rules/${rule.id}`, "DELETE"),
+      "The rule was removed.",
+    );
+  };
+
+  return (
+    <div className="space-y-5">
+      <form onSubmit={addRule} className="space-y-3 rounded-lg border border-border bg-muted/30 p-4">
+        <div>
+          <h3 className="font-semibold">Add a rule</h3>
+          <p className="text-sm text-muted-foreground">
+            Rules added here appear in the read-only #rules channel.
+          </p>
+        </div>
+        <Textarea
+          value={newRule}
+          onChange={(event) => setNewRule(event.target.value)}
+          placeholder="Write a rule..."
+          maxLength={2000}
+          rows={3}
+        />
+        <Button type="submit" disabled={saving || !newRule.trim()}>
+          <Plus className="mr-2 h-4 w-4" /> Add rule
+        </Button>
+      </form>
+
+      <section className="space-y-3">
+        <h3 className="font-semibold">Published rules</h3>
+        {isLoading ? (
+          <p className="text-sm text-muted-foreground">Loading rules...</p>
+        ) : isError ? (
+          <div className="flex items-center justify-between gap-3 text-sm text-destructive">
+            <span>Couldn’t load the rules.</span>
+            <Button type="button" variant="ghost" size="sm" onClick={() => void refetch()}>Retry</Button>
+          </div>
+        ) : rules.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No rules have been published yet.</p>
+        ) : rules.map((rule, index) => (
+          <article key={rule.id} className="space-y-3 rounded-lg border border-black bg-zinc-800 p-3 text-zinc-100">
+            {editingRuleId === rule.id ? (
+              <>
+                <Textarea
+                  value={editingContent}
+                  onChange={(event) => setEditingContent(event.target.value)}
+                  maxLength={2000}
+                  rows={3}
+                />
+                <div className="flex gap-2">
+                  <Button type="button" size="sm" disabled={saving || !editingContent.trim()} onClick={() => updateRule(rule.id)}>
+                    Save
+                  </Button>
+                  <Button type="button" size="sm" variant="ghost" onClick={() => setEditingRuleId(null)}>
+                    Cancel
+                  </Button>
+                </div>
+              </>
+            ) : (
+              <div className="flex items-start gap-3">
+                <span className="pt-1 text-sm font-semibold text-zinc-400">{index + 1}.</span>
+                <p className="min-w-0 flex-1 whitespace-pre-wrap break-words text-sm">{rule.content}</p>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label={`Edit rule ${index + 1}`}
+                  onClick={() => {
+                    setEditingRuleId(rule.id);
+                    setEditingContent(rule.content);
+                  }}
+                >
+                  <Pencil className="h-4 w-4" />
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label={`Delete rule ${index + 1}`}
+                  disabled={saving}
+                  onClick={() => deleteRule(rule)}
+                >
+                  <Trash2 className="h-4 w-4 text-destructive" />
+                </Button>
+              </div>
+            )}
+          </article>
+        ))}
+      </section>
+    </div>
   );
 }
 

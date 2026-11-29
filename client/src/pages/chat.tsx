@@ -43,6 +43,7 @@ import type {
   MessagePage,
   MessageReactionEvent,
   MessageReactionSummary,
+  PublishedRule,
   GroupChatMessageWithSender,
   GroupChatWithMembers,
   Server,
@@ -90,7 +91,7 @@ interface ServerData {
   members: ServerMember[];
 }
 
-const ADMIN_ONLY_CHANNELS = new Set(["rules", "announcements", "polls", "staff", "audit-log"]);
+const ADMIN_ONLY_CHANNELS = new Set(["announcements", "polls", "staff", "audit-log"]);
 const MESSAGE_PAGE_SIZE = 30;
 const TITAN_BOT_ID = "titan-bot";
 const TitanBotPanel = lazy(() => import("@/components/TitanBotPanel"));
@@ -339,11 +340,12 @@ export default function ChatPage() {
   const viewedChannelId = selectedDmId || selectedGroupChatId ? null : activeChannelId;
   const activeChannel = channels.find((channel) => channel.id === activeChannelId);
   const adminOnlyChannel = !!activeChannel && isAdminOnlyChannel(activeChannel.name);
+  const rulesChannelActive = !!activeChannel && isRulesChannel(activeChannel.name);
   const pollsChannel =
     !!activeChannel && activeChannel.name.trim().toLowerCase() === "polls";
   const auditLogActive = !!activeChannel && isAuditLogChannel(activeChannel.name);
   const canSendMessages =
-    !!user && !auditLogActive && (!adminOnlyChannel || user.isAdmin);
+    !!user && !auditLogActive && !rulesChannelActive && (!adminOnlyChannel || user.isAdmin);
 
   const { data: messagePage, isLoading: messagesLoading } = useQuery<
     MessagePage<ServerMessageWithRelations>
@@ -351,10 +353,16 @@ export default function ChatPage() {
     queryKey: activeChannelId
       ? [`/api/channels/${activeChannelId}/messages`]
       : ["/api/channels/none/messages"],
-    enabled: !!activeChannelId && !selectedDmId && !selectedGroupChatId && !auditLogActive,
+    enabled: !!activeChannelId && !selectedDmId && !selectedGroupChatId && !auditLogActive && !rulesChannelActive,
     staleTime: 0,
   });
   const messages = messagePage?.messages || [];
+  const rulesQuery = useQuery<PublishedRule[]>({
+    queryKey: ["/api/rules"],
+    enabled: rulesChannelActive,
+    refetchInterval: rulesChannelActive ? 30_000 : false,
+  });
+  const publishedRules = rulesQuery.data || [];
   const staffAuditQuery = useQuery<StaffAuditLog[]>({
     queryKey: activeChannelId
       ? [`/api/channels/${activeChannelId}/audit-logs`]
@@ -2328,7 +2336,32 @@ export default function ChatPage() {
                       )}
                     </section>
                   )}
-                  {auditLogActive ? null : messagesLoading ? (
+                  {auditLogActive ? null : rulesChannelActive ? (
+                    rulesQuery.isLoading ? (
+                      <p className="text-sm text-muted-foreground">Loading rules...</p>
+                    ) : rulesQuery.isError ? (
+                      <div className="flex items-center justify-between gap-3 text-sm text-destructive">
+                        <span>Could not load rules.</span>
+                        <Button type="button" variant="ghost" size="sm" onClick={() => void rulesQuery.refetch()}>
+                          Retry
+                        </Button>
+                      </div>
+                    ) : publishedRules.length === 0 ? (
+                      <p className="text-sm text-muted-foreground">No rules have been published yet.</p>
+                    ) : (
+                      <ol className="space-y-3">
+                        {publishedRules.map((rule, index) => (
+                          <li
+                            key={rule.id}
+                            className="whitespace-pre-wrap break-words rounded-lg border border-black bg-zinc-800 p-4 text-zinc-100 shadow-sm"
+                          >
+                            <span className="mr-2 font-semibold text-zinc-400">{index + 1}.</span>
+                            {rule.content}
+                          </li>
+                        ))}
+                      </ol>
+                    )
+                  ) : messagesLoading ? (
                     <div className="space-y-4">
                       <div className="h-12 w-2/3 animate-pulse rounded-lg bg-muted" />
                       <div className="ml-auto h-12 w-1/2 animate-pulse rounded-lg bg-muted" />
@@ -2494,6 +2527,8 @@ export default function ChatPage() {
                 <div className="border-t border-border bg-muted/30 px-4 py-4 text-center text-sm text-muted-foreground">
                   {auditLogActive
                     ? "This audit log channel is read-only."
+                    : rulesChannelActive
+                      ? "Rules are published by the site owner."
                     : `Only admins can post in #${activeChannel.name}.`}
                 </div>
               )}
