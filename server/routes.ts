@@ -35,6 +35,8 @@ import {
   updateEmailSchema,
   favoriteGifInputSchema,
   siteAnnouncementInputSchema,
+  createRuleSuggestionSchema,
+  reviewRuleSuggestionSchema,
   createPollSchema,
   voteOnPollSchema,
   messagePaginationSchema,
@@ -167,6 +169,94 @@ function isAllowedFavoriteGifUrl(value: string) {
 
 export async function registerRoutes(app: Express): Promise<Server> {
   await setupAuth(app);
+  app.get("/api/rule-suggestions/mine", isAuthenticated, async (req: any, res: Response) => {
+    try {
+      const actor = await activeUser(req, res, false);
+      if (!actor) return;
+      res.set("Cache-Control", "no-store");
+      res.json(await storage.getRuleSuggestionsByUser(actor.id));
+    } catch (error) {
+      sendError(res, error, "Failed to fetch your rule suggestions", 500);
+    }
+  });
+
+  app.get("/api/rule-suggestions/notices", isAuthenticated, async (req: any, res: Response) => {
+    try {
+      const actor = await activeUser(req, res, false);
+      if (!actor) return;
+      res.set("Cache-Control", "no-store");
+      res.json(await storage.getRuleSuggestionNotices(actor.id));
+    } catch (error) {
+      sendError(res, error, "Failed to fetch rule suggestion decisions", 500);
+    }
+  });
+
+  app.post("/api/rule-suggestions", isAuthenticated, async (req: any, res: Response) => {
+    try {
+      const actor = await activeUser(req, res, false);
+      if (!actor) return;
+      const parsed = createRuleSuggestionSchema.parse(req.body);
+      res.status(201).json(await storage.createRuleSuggestion(actor.id, parsed.suggestion));
+    } catch (error) {
+      sendError(res, error, "Failed to submit rule suggestion");
+    }
+  });
+
+  app.post(
+    "/api/rule-suggestions/:suggestionId/dismiss",
+    isAuthenticated,
+    async (req: any, res: Response) => {
+      try {
+        const actor = await activeUser(req, res, false);
+        if (!actor) return;
+        const dismissed = await storage.dismissRuleSuggestionNotice(actor.id, req.params.suggestionId);
+        if (!dismissed) {
+          return res.status(404).json({ message: "Rule suggestion notice not found" });
+        }
+        res.json({ dismissed: true });
+      } catch (error) {
+        sendError(res, error, "Failed to dismiss rule suggestion notice", 500);
+      }
+    },
+  );
+
+  app.get("/api/rule-suggestions/pending", isAuthenticated, async (req: any, res: Response) => {
+    try {
+      const actor = await activeUser(req, res, false);
+      if (!actor) return;
+      if (!actor.isOwner) return res.status(403).json({ message: "Owner permission required" });
+      res.set("Cache-Control", "no-store");
+      res.json(await storage.getPendingRuleSuggestions());
+    } catch (error) {
+      sendError(res, error, "Failed to fetch pending rule suggestions", 500);
+    }
+  });
+
+  app.patch(
+    "/api/rule-suggestions/:suggestionId",
+    isAuthenticated,
+    async (req: any, res: Response) => {
+      try {
+        const actor = await activeUser(req, res, false);
+        if (!actor) return;
+        if (!actor.isOwner) return res.status(403).json({ message: "Owner permission required" });
+        const parsed = reviewRuleSuggestionSchema.parse(req.body);
+        const reviewed = await storage.reviewRuleSuggestion(
+          req.params.suggestionId,
+          parsed.status,
+          parsed.reason,
+          parsed.approvedText || null,
+        );
+        if (!reviewed) {
+          return res.status(409).json({ message: "This suggestion has already been reviewed" });
+        }
+        res.json(reviewed);
+      } catch (error) {
+        sendError(res, error, "Failed to review rule suggestion");
+      }
+    },
+  );
+
   app.get("/api/site-announcement", async (_req, res: Response) => {
     try {
       res.set("Cache-Control", "no-store");

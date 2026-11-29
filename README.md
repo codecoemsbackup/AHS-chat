@@ -12,7 +12,7 @@ Signed-in chat routes use `/server/<channel>` for channels, `/dms/<username>` fo
 
 Anyone can view `/features` for the feature list and dated patch notes. Add new releases at the top of the releases list in `client/src/pages/features.tsx`.
 
-The `/contribute` page is linked from the home page and will be populated with contribution information soon.
+The `/contribute` page lets signed-in members suggest rules and view their submission statuses. Owners can approve suggestions, approve edited wording, or deny them with a required reason. Submitters receive a popup for each decision and can review the reason and any approved edits.
 
 The official site is `https://ahs-chat.onrender.com`. Visiting another host redirects to the official homepage. Signed-in sessions from other deployments can be transferred with a single-use, short-lived sign-in handoff; both deployments must run this version and share the same database. The legacy `ahs-chat-2d9a.onrender.com` site is excluded and shows a sign-up notice instead.
 

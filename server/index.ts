@@ -51,6 +51,7 @@ app.use((req, res, next) => {
 
 (async () => {
   await storage.ensureDmSchema();
+  await storage.ensureRuleSuggestionSchema();
   await ensureAuthHandoffSchema();
   await storage.ensureFavoriteGifsSchema();
   await storage.ensureSiteAnnouncementSchema();

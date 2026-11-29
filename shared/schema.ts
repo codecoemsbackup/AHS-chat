@@ -71,6 +71,45 @@ export const siteAnnouncements = pgTable("site_announcements", {
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
 
+export const ruleSuggestions = pgTable(
+  "rule_suggestions",
+  {
+    id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+    userId: varchar("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    suggestion: text("suggestion").notNull(),
+    status: varchar("status").notNull().default("pending"),
+    resolutionReason: text("resolution_reason"),
+    approvedText: text("approved_text"),
+    noticeDismissed: boolean("notice_dismissed").notNull().default(false),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    resolvedAt: timestamp("resolved_at"),
+  },
+  (table) => [
+    index("rule_suggestions_user_created_idx").on(table.userId, table.createdAt),
+    index("rule_suggestions_status_created_idx").on(table.status, table.createdAt),
+  ],
+);
+
+export const createRuleSuggestionSchema = z.object({
+  suggestion: z.string().trim().min(10).max(2000),
+});
+
+export const reviewRuleSuggestionSchema = z.object({
+  status: z.enum(["approved", "approved_edited", "denied"]),
+  reason: z.string().trim().min(1).max(500),
+  approvedText: z.string().trim().max(2000).optional(),
+}).superRefine((value, context) => {
+  if (value.status === "approved_edited" && !value.approvedText) {
+    context.addIssue({
+      code: "custom",
+      path: ["approvedText"],
+      message: "Edited rule text is required for approval with edits",
+    });
+  }
+});
+
 export const siteAnnouncementInputSchema = z.object({
   message: z.string().trim().min(1).max(500),
 });
@@ -609,6 +648,7 @@ export type UpsertUser = typeof users.$inferInsert;
 export type User = typeof users.$inferSelect;
 export type Server = typeof servers.$inferSelect;
 export type SiteAnnouncement = typeof siteAnnouncements.$inferSelect;
+export type RuleSuggestion = typeof ruleSuggestions.$inferSelect;
 export type FavoriteGif = typeof favoriteGifs.$inferSelect;
 export type FavoriteGifInput = z.infer<typeof favoriteGifInputSchema>;
 export type Channel = typeof channels.$inferSelect;
