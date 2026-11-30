@@ -51,6 +51,7 @@ app.use((req, res, next) => {
 
 (async () => {
   await storage.ensureDmSchema();
+  await storage.ensureCustomRolesSchema();
   await storage.ensureRuleSuggestionSchema();
   await storage.ensureContributionSuggestionSchema();
   await storage.ensurePublishedRulesSchema();

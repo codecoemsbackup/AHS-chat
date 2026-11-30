@@ -39,6 +39,8 @@ import {
   reviewRuleSuggestionSchema,
   createContributionSuggestionSchema,
   reviewContributionSuggestionSchema,
+  customRoleInputSchema,
+  memberCustomRolesInputSchema,
   ruleContentSchema,
   createPollSchema,
   voteOnPollSchema,
@@ -1001,6 +1003,67 @@ export async function registerRoutes(app: Express): Promise<Server> {
       sendError(res, error, "Failed to fetch server", 500);
     }
   });
+
+  app.get("/api/server/roles", isAuthenticated, async (req: any, res: Response) => {
+    try {
+      const actor = await activeUser(req, res, false);
+      if (!actor) return;
+      if (!actor.isOwner) return res.status(403).json({ message: "Owner permission required" });
+      res.set("Cache-Control", "no-store");
+      res.json(await storage.getCustomRoles());
+    } catch (error) {
+      sendError(res, error, "Failed to fetch roles", 500);
+    }
+  });
+
+  app.post("/api/server/roles", isAuthenticated, async (req: any, res: Response) => {
+    try {
+      const actor = await activeUser(req, res, false);
+      if (!actor) return;
+      if (!actor.isOwner) return res.status(403).json({ message: "Owner permission required" });
+      const parsed = customRoleInputSchema.parse(req.body);
+      res.status(201).json(await storage.createCustomRole(parsed.name, parsed.color));
+    } catch (error) {
+      sendError(res, error, "Failed to create role");
+    }
+  });
+
+  app.delete("/api/server/roles/:roleId", isAuthenticated, async (req: any, res: Response) => {
+    try {
+      const actor = await activeUser(req, res, false);
+      if (!actor) return;
+      if (!actor.isOwner) return res.status(403).json({ message: "Owner permission required" });
+      const deleted = await storage.deleteCustomRole(req.params.roleId);
+      if (!deleted) return res.status(404).json({ message: "Role not found" });
+      res.json({ deleted: true });
+    } catch (error) {
+      sendError(res, error, "Failed to delete role", 500);
+    }
+  });
+
+  app.put(
+    "/api/server/members/:userId/roles",
+    isAuthenticated,
+    async (req: any, res: Response) => {
+      try {
+        const actor = await activeUser(req, res, false);
+        if (!actor) return;
+        if (!actor.isOwner) return res.status(403).json({ message: "Owner permission required" });
+        const target = await storage.getUser(req.params.userId);
+        if (!target) return res.status(404).json({ message: "Member not found" });
+        const parsed = memberCustomRolesInputSchema.parse(req.body);
+        const roles = await storage.getCustomRoles();
+        const validRoleIds = new Set(roles.map((role) => role.id));
+        if (parsed.roleIds.some((roleId) => !validRoleIds.has(roleId))) {
+          return res.status(400).json({ message: "One or more selected roles no longer exist" });
+        }
+        await storage.setMemberCustomRoles(target.id, parsed.roleIds);
+        res.json({ roles: roles.filter((role) => parsed.roleIds.includes(role.id)) });
+      } catch (error) {
+        sendError(res, error, "Failed to assign roles");
+      }
+    },
+  );
 
   app.get("/api/dms", isAuthenticated, async (req: any, res: Response) => {
     try {

@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 import {
   favoriteGifs,
+  customRoles,
+  memberCustomRoles,
   siteAnnouncements,
   ruleSuggestions,
   contributionSuggestions,
@@ -22,6 +24,7 @@ import {
   bannedUsers,
   uploads,
   type User,
+  type CustomRole,
   type UpsertUser,
   type SiteAnnouncement,
   type RuleSuggestion,
@@ -85,7 +88,11 @@ type DatabaseTransaction = NodePgTransaction<
   ExtractTablesWithRelations<typeof schema>
 >;
 
-export type ServerMember = User & { isBanned: boolean; banReason: string | null };
+export type ServerMember = User & {
+  isBanned: boolean;
+  banReason: string | null;
+  roles: CustomRole[];
+};
 
 function summarizeReactions(
   rows: Array<{ emoji: string; userId: string; name: string }>,
@@ -199,6 +206,11 @@ async function ensureChannelMessageCapacity(
 }
 
 export interface IStorage {
+  ensureCustomRolesSchema(): Promise<void>;
+  getCustomRoles(): Promise<CustomRole[]>;
+  createCustomRole(name: string, color: string): Promise<CustomRole>;
+  deleteCustomRole(roleId: string): Promise<boolean>;
+  setMemberCustomRoles(userId: string, roleIds: string[]): Promise<void>;
   ensureFavoriteGifsSchema(): Promise<void>;
   getFavoriteGifs(userId: string): Promise<FavoriteGif[]>;
   addFavoriteGif(userId: string, favorite: FavoriteGifInput): Promise<FavoriteGif>;
@@ -331,6 +343,54 @@ export interface IStorage {
 }
 
 export class DatabaseStorage implements IStorage {
+  async ensureCustomRolesSchema(): Promise<void> {
+    await db.execute(sql`CREATE TABLE IF NOT EXISTS custom_roles (
+      id varchar PRIMARY KEY DEFAULT gen_random_uuid(),
+      name varchar(32) NOT NULL,
+      color varchar(7) NOT NULL DEFAULT '#7c3aed',
+      created_at timestamp NOT NULL DEFAULT now()
+    )`);
+    await db.execute(sql`CREATE UNIQUE INDEX IF NOT EXISTS custom_roles_name_lower_unique
+      ON custom_roles (lower(name))`);
+    await db.execute(sql`CREATE TABLE IF NOT EXISTS member_custom_roles (
+      user_id varchar NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      role_id varchar NOT NULL REFERENCES custom_roles(id) ON DELETE CASCADE,
+      CONSTRAINT member_custom_roles_user_role_unique UNIQUE (user_id, role_id)
+    )`);
+    await db.execute(sql`CREATE INDEX IF NOT EXISTS member_custom_roles_user_idx
+      ON member_custom_roles (user_id)`);
+    await db.execute(sql`CREATE INDEX IF NOT EXISTS member_custom_roles_role_idx
+      ON member_custom_roles (role_id)`);
+  }
+
+  async getCustomRoles(): Promise<CustomRole[]> {
+    return db.select().from(customRoles).orderBy(asc(customRoles.name));
+  }
+
+  async createCustomRole(name: string, color: string): Promise<CustomRole> {
+    const [role] = await db.insert(customRoles).values({ name, color }).returning();
+    return role;
+  }
+
+  async deleteCustomRole(roleId: string): Promise<boolean> {
+    const deleted = await db.delete(customRoles)
+      .where(eq(customRoles.id, roleId))
+      .returning({ id: customRoles.id });
+    return deleted.length > 0;
+  }
+
+  async setMemberCustomRoles(userId: string, roleIds: string[]): Promise<void> {
+    await db.transaction(async (transaction) => {
+      await transaction.delete(memberCustomRoles)
+        .where(eq(memberCustomRoles.userId, userId));
+      if (roleIds.length) {
+        await transaction.insert(memberCustomRoles).values(
+          roleIds.map((roleId) => ({ userId, roleId })),
+        );
+      }
+    });
+  }
+
   async ensureFavoriteGifsSchema(): Promise<void> {
     await db.execute(sql`CREATE TABLE IF NOT EXISTS favorite_gifs (
       id varchar PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -1166,10 +1226,25 @@ export class DatabaseStorage implements IStorage {
       .from(users)
       .leftJoin(bannedUsers, eq(users.id, bannedUsers.userId))
       .orderBy(asc(users.username), asc(users.createdAt));
+    const roleRows = rows.length
+      ? await db.select({
+          userId: memberCustomRoles.userId,
+          role: customRoles,
+        })
+          .from(memberCustomRoles)
+          .innerJoin(customRoles, eq(customRoles.id, memberCustomRoles.roleId))
+      : [];
+    const rolesByUser = new Map<string, CustomRole[]>();
+    for (const row of roleRows) {
+      const current = rolesByUser.get(row.userId) || [];
+      current.push(row.role);
+      rolesByUser.set(row.userId, current);
+    }
     return rows.map(({ user, ban }) => ({
       ...user,
       isBanned: !!ban,
       banReason: ban?.reason ?? null,
+      roles: rolesByUser.get(user.id) || [],
     }));
   }
 

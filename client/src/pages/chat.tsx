@@ -2681,6 +2681,19 @@ export default function ChatPage() {
                           {member.customStatus || (member.isOwner ? "Owner" : "Admin")}
                         </span>
                       )}
+                      {member.roles?.length > 0 && (
+                        <span className="flex flex-wrap gap-1 pt-0.5">
+                          {member.roles.map((role) => (
+                            <span
+                              key={role.id}
+                              className="rounded border px-1 text-[10px] leading-4"
+                              style={{ borderColor: role.color, color: role.color }}
+                            >
+                              {role.name}
+                            </span>
+                          ))}
+                        </span>
+                      )}
                       <span className="flex items-center gap-1 text-xs text-muted-foreground">
                         <span
                           className={`h-1.5 w-1.5 rounded-full ${

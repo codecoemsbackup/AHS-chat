@@ -64,6 +64,53 @@ export const servers = pgTable("servers", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+export const customRoles = pgTable(
+  "custom_roles",
+  {
+    id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+    name: varchar("name", { length: 32 }).notNull(),
+    color: varchar("color", { length: 7 }).notNull().default("#7c3aed"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("custom_roles_name_lower_unique").on(sql`lower(${table.name})`),
+  ],
+);
+
+export const memberCustomRoles = pgTable(
+  "member_custom_roles",
+  {
+    userId: varchar("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    roleId: varchar("role_id")
+      .notNull()
+      .references(() => customRoles.id, { onDelete: "cascade" }),
+  },
+  (table) => [
+    uniqueIndex("member_custom_roles_user_role_unique").on(table.userId, table.roleId),
+    index("member_custom_roles_user_idx").on(table.userId),
+    index("member_custom_roles_role_idx").on(table.roleId),
+  ],
+);
+
+export const customRoleInputSchema = z.object({
+  name: z.string().trim().min(1).max(32),
+  color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+});
+
+export const memberCustomRolesInputSchema = z.object({
+  roleIds: z.array(z.string().min(1)).max(50),
+}).superRefine(({ roleIds }, context) => {
+  if (new Set(roleIds).size !== roleIds.length) {
+    context.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["roleIds"],
+      message: "A role cannot be assigned more than once",
+    });
+  }
+});
+
 export const siteAnnouncements = pgTable("site_announcements", {
   id: varchar("id").primaryKey(),
   revision: varchar("revision").notNull(),
@@ -694,6 +741,7 @@ export const messagePaginationSchema = z.object({
 export type UpsertUser = typeof users.$inferInsert;
 export type User = typeof users.$inferSelect;
 export type Server = typeof servers.$inferSelect;
+export type CustomRole = typeof customRoles.$inferSelect;
 export type SiteAnnouncement = typeof siteAnnouncements.$inferSelect;
 export type RuleSuggestion = typeof ruleSuggestions.$inferSelect;
 export type ContributionSuggestion = typeof contributionSuggestions.$inferSelect;

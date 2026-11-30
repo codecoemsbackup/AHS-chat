@@ -9,6 +9,7 @@ import {
   Shield,
   ShieldCheck,
   ScrollText,
+  Tags,
   Trash2,
   UserRound,
   UserRoundX,
@@ -30,11 +31,12 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import CodeCoemsCrown from "@/components/CodeCoemsCrown";
-import type { Channel, PublishedRule, SiteAnnouncement, User } from "@shared/schema";
+import type { Channel, CustomRole, PublishedRule, SiteAnnouncement, User } from "@shared/schema";
 
 export type ServerMember = User & {
   isBanned: boolean;
   banReason: string | null;
+  roles: CustomRole[];
 };
 
 interface ServerSettingsDialogProps {
@@ -52,7 +54,7 @@ export default function ServerSettingsDialog({
   members,
   actor,
 }: ServerSettingsDialogProps) {
-  const [tab, setTab] = useState<"channels" | "members" | "announcement" | "rules">("channels");
+  const [tab, setTab] = useState<"channels" | "members" | "announcement" | "rules" | "roles">("channels");
   const [channelName, setChannelName] = useState("");
   const [channelDescription, setChannelDescription] = useState("");
   const [editingChannel, setEditingChannel] = useState<string | null>(null);
@@ -217,6 +219,15 @@ export default function ServerSettingsDialog({
               <ScrollText className="mr-2 h-4 w-4" /> Rules
             </Button>
           )}
+          {actor.isOwner && (
+            <Button
+              variant={tab === "roles" ? "secondary" : "ghost"}
+              onClick={() => setTab("roles")}
+              className="rounded-b-none"
+            >
+              <Tags className="mr-2 h-4 w-4" /> Roles
+            </Button>
+          )}
         </div>
 
         <ScrollArea className="max-h-[55vh] pr-4">
@@ -349,6 +360,15 @@ export default function ServerSettingsDialog({
                         <div className="flex items-center gap-2 mt-1">
                           {member.isOwner && <Badge variant="outline">Owner</Badge>}
                           {!member.isOwner && member.isAdmin && <Badge variant="secondary">Admin</Badge>}
+                          {member.roles.map((role) => (
+                            <Badge
+                              key={role.id}
+                              variant="outline"
+                              style={{ borderColor: role.color, color: role.color }}
+                            >
+                              {role.name}
+                            </Badge>
+                          ))}
                           {member.isBanned && <Badge variant="destructive">Banned</Badge>}
                         </div>
                       </div>
@@ -404,10 +424,188 @@ export default function ServerSettingsDialog({
             <SiteAnnouncementSettings />
           ) : tab === "rules" && actor.isOwner ? (
             <RulesSettings />
+          ) : tab === "roles" && actor.isOwner ? (
+            <RolesSettings members={members} />
           ) : null}
         </ScrollArea>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function RolesSettings({ members }: { members: ServerMember[] }) {
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const [name, setName] = useState("");
+  const [color, setColor] = useState("#7c3aed");
+  const [selectedMembers, setSelectedMembers] = useState<Record<string, string>>({});
+  const rolesQuery = useQuery<CustomRole[]>({
+    queryKey: ["/api/server/roles"],
+  });
+  const refresh = async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["/api/server/roles"] }),
+      queryClient.invalidateQueries({ queryKey: ["/api/server"] }),
+    ]);
+  };
+  const run = async (action: () => Promise<unknown>, success: string) => {
+    try {
+      await action();
+      await refresh();
+      toast({ title: "Updated", description: success });
+      return true;
+    } catch (error) {
+      toast({
+        title: "Couldn't update roles",
+        description: error instanceof Error ? error.message : "Please try again.",
+        variant: "destructive",
+      });
+      return false;
+    }
+  };
+  const createRole = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!name.trim()) return;
+    const created = await run(
+      () => apiRequest("/api/server/roles", "POST", { name: name.trim(), color }),
+      `${name.trim()} role created.`,
+    );
+    if (created) setName("");
+  };
+  const updateMemberRoles = (member: ServerMember, roleId: string, add: boolean) => {
+    const roleIds = new Set(member.roles.map((role) => role.id));
+    if (add) roleIds.add(roleId);
+    else roleIds.delete(roleId);
+    void run(
+      () => apiRequest(`/api/server/members/${member.id}/roles`, "PUT", {
+        roleIds: Array.from(roleIds),
+      }),
+      `${member.username || "Member"}'s roles updated.`,
+    );
+  };
+
+  return (
+    <div className="space-y-5 py-2">
+      <form onSubmit={createRole} className="space-y-3 rounded-lg border border-border bg-muted/30 p-4">
+        <div>
+          <h3 className="font-semibold">Create a role</h3>
+          <p className="text-sm text-muted-foreground">
+            Roles are display labels only and do not grant permissions.
+          </p>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-[1fr_auto_auto]">
+          <Input
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            placeholder="Role name"
+            maxLength={32}
+            required
+          />
+          <Input
+            type="color"
+            value={color}
+            onChange={(event) => setColor(event.target.value)}
+            aria-label="Role color"
+            className="h-10 w-14 p-1"
+          />
+          <Button type="submit" disabled={!name.trim()}>Create role</Button>
+        </div>
+      </form>
+
+      {rolesQuery.isLoading ? (
+        <p className="text-sm text-muted-foreground">Loading roles...</p>
+      ) : rolesQuery.isError ? (
+        <p role="alert" className="text-sm text-destructive">
+          {rolesQuery.error instanceof Error ? rolesQuery.error.message : "Couldn't load roles."}
+        </p>
+      ) : rolesQuery.data?.length ? (
+        rolesQuery.data.map((role) => {
+          const assignedMembers = members.filter((member) =>
+            member.roles.some((memberRole) => memberRole.id === role.id),
+          );
+          const selectedMemberId = selectedMembers[role.id] || "";
+          return (
+            <article key={role.id} className="space-y-3 rounded-lg border border-border p-4">
+              <div className="flex items-center justify-between gap-3">
+                <Badge
+                  variant="outline"
+                  style={{ borderColor: role.color, color: role.color }}
+                >
+                  {role.name}
+                </Badge>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label={`Delete ${role.name} role`}
+                  onClick={() => {
+                    if (window.confirm(`Delete the ${role.name} role and remove it from members?`)) {
+                      void run(
+                        () => apiRequest(`/api/server/roles/${role.id}`, "DELETE"),
+                        `${role.name} role deleted.`,
+                      );
+                    }
+                  }}
+                >
+                  <Trash2 className="h-4 w-4 text-destructive" />
+                </Button>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  value={selectedMemberId}
+                  onChange={(event) => setSelectedMembers((current) => ({
+                    ...current,
+                    [role.id]: event.target.value,
+                  }))}
+                  className="h-9 min-w-0 flex-1 rounded-md border border-input bg-background px-3 text-sm"
+                  aria-label={`Select member for ${role.name} role`}
+                >
+                  <option value="">Choose a member to assign</option>
+                  {members
+                    .filter((member) => !member.roles.some((item) => item.id === role.id))
+                    .map((member) => (
+                      <option key={member.id} value={member.id}>
+                        {member.username || member.firstName || "Unnamed member"}
+                      </option>
+                    ))}
+                </select>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={!selectedMemberId}
+                  onClick={() => {
+                    const member = members.find((item) => item.id === selectedMemberId);
+                    if (member) updateMemberRoles(member, role.id, true);
+                    setSelectedMembers((current) => ({ ...current, [role.id]: "" }));
+                  }}
+                >
+                  Assign
+                </Button>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {assignedMembers.length ? assignedMembers.map((member) => (
+                  <Badge key={member.id} variant="secondary" className="gap-1">
+                    {member.username || member.firstName || "Unnamed member"}
+                    <button
+                      type="button"
+                      onClick={() => updateMemberRoles(member, role.id, false)}
+                      aria-label={`Remove ${role.name} from ${member.username || "member"}`}
+                      className="ml-1 rounded-full hover:text-destructive"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </Badge>
+                )) : (
+                  <p className="text-xs text-muted-foreground">No members assigned yet.</p>
+                )}
+              </div>
+            </article>
+          );
+        })
+      ) : (
+        <p className="text-sm text-muted-foreground">No custom roles yet.</p>
+      )}
+    </div>
   );
 }
 

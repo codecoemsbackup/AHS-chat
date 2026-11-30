@@ -1,6 +1,14 @@
 export const releases = [
   {
     date: "November 30, 2026",
+    title: "Custom member roles",
+    features: [
+      "Owners can create and color custom roles in Server settings under Roles, then assign or remove those labels from members.",
+      "Custom role labels appear in the member list and settings; they do not grant permissions.",
+    ],
+  },
+  {
+    date: "November 30, 2026",
     title: "Website suggestion box",
     features: [
       "Submit website and feature ideas from the Contribute page and track their review status.",
