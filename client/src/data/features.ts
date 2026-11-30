@@ -1,10 +1,10 @@
 export const releases = [
   {
     date: "November 30, 2026",
-    title: "Persistent database audit history",
+    title: "Separate audit database",
     features: [
-      "Staff audit logs are stored in the database and remain available across Render deploys without relying on files on the Persistent Disk.",
-      "Existing JSON audit log files are imported on startup and removed only after successful import.",
+      "Staff audit logs use the separate PostgreSQL database configured by AUDIT_DATABASE_URL and remain available across Render deploys.",
+      "Existing audit database records and JSON audit files are imported before their old copies are removed.",
     ],
   },
   {

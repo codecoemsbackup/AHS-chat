@@ -1,9 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { readFile, unlink } from "node:fs/promises";
 import path from "node:path";
-import { desc, sql } from "drizzle-orm";
-import { staffAuditLogs } from "@shared/schema";
-import { db } from "./db";
+import { auditPool, isSeparateAuditDatabase } from "./auditDb";
+import { pool as mainPool } from "./db";
 
 export type StaffAuditAction =
   | "message_deleted"
@@ -96,19 +95,40 @@ async function readLegacyRecords(filePath: string): Promise<StaffAuditLog[]> {
 }
 
 export async function migrateStaffAuditLogsFromDisk(): Promise<void> {
-  await db.execute(sql`CREATE TABLE IF NOT EXISTS staff_audit_logs (
+  await auditPool.query(`CREATE TABLE IF NOT EXISTS staff_audit_logs (
     id varchar PRIMARY KEY,
     timestamp timestamptz NOT NULL,
     action varchar NOT NULL,
     payload jsonb NOT NULL
   )`);
-  await db.execute(sql`CREATE INDEX IF NOT EXISTS staff_audit_logs_timestamp_idx
+  await auditPool.query(`CREATE INDEX IF NOT EXISTS staff_audit_logs_timestamp_idx
     ON staff_audit_logs (timestamp)`);
-  await db.execute(sql`CREATE INDEX IF NOT EXISTS staff_audit_logs_action_timestamp_idx
+  await auditPool.query(`CREATE INDEX IF NOT EXISTS staff_audit_logs_action_timestamp_idx
     ON staff_audit_logs (action, timestamp)`);
+
+  const primaryTable = await mainPool.query<{ table_name: string | null }>(
+    "SELECT to_regclass('public.staff_audit_logs')::text AS table_name",
+  );
+  const hasPrimaryTable = Boolean(primaryTable.rows[0]?.table_name);
+  const primaryRecords = hasPrimaryTable
+    ? await mainPool.query<{
+        id: string;
+      timestamp: Date | string;
+        action: string;
+        payload: StaffAuditLog;
+      }>("SELECT id, timestamp, action, payload FROM staff_audit_logs")
+    : { rows: [] };
 
   const filePaths = getLegacyLogPaths();
   const records = new Map<string, StaffAuditLog>();
+  for (const row of primaryRecords.rows) {
+    records.set(row.id, {
+      ...row.payload,
+      id: row.id,
+      timestamp: new Date(row.timestamp).toISOString(),
+      action: row.action as StaffAuditAction,
+    });
+  }
   for (const filePath of filePaths) {
     for (const record of await readLegacyRecords(filePath)) {
       records.set(record.id, record);
@@ -117,18 +137,33 @@ export async function migrateStaffAuditLogsFromDisk(): Promise<void> {
 
   const importedRecords = Array.from(records.values());
   if (importedRecords.length) {
-    await db.transaction(async (transaction) => {
-      for (let offset = 0; offset < importedRecords.length; offset += 250) {
-        await transaction.insert(staffAuditLogs)
-          .values(importedRecords.slice(offset, offset + 250).map((record) => ({
-            id: record.id,
-            timestamp: new Date(record.timestamp),
-            action: record.action,
-            payload: record as unknown as Record<string, unknown>,
-          })))
-          .onConflictDoNothing();
+    const client = await auditPool.connect();
+    try {
+      await client.query("BEGIN");
+      for (const record of importedRecords) {
+        await client.query(
+          `INSERT INTO staff_audit_logs (id, timestamp, action, payload)
+           VALUES ($1, $2, $3, $4::jsonb)
+           ON CONFLICT (id) DO NOTHING`,
+          [
+            record.id,
+            new Date(record.timestamp),
+            record.action,
+            JSON.stringify(record),
+          ],
+        );
       }
-    });
+      await client.query("COMMIT");
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  if (isSeparateAuditDatabase && hasPrimaryTable) {
+    await mainPool.query("DROP TABLE staff_audit_logs");
   }
 
   for (const filePath of filePaths) {
@@ -148,18 +183,17 @@ export async function appendStaffAuditLog(
     id: randomUUID(),
     timestamp: new Date().toISOString(),
   };
-  await db.insert(staffAuditLogs).values({
-    id: record.id,
-    timestamp: new Date(record.timestamp),
-    action: record.action,
-    payload: record as unknown as Record<string, unknown>,
-  });
+  await auditPool.query(
+    `INSERT INTO staff_audit_logs (id, timestamp, action, payload)
+     VALUES ($1, $2, $3, $4::jsonb)`,
+    [record.id, new Date(record.timestamp), record.action, JSON.stringify(record)],
+  );
   return record;
 }
 
 export async function getStaffAuditLogs(): Promise<StaffAuditLog[]> {
-  const rows = await db.select({ payload: staffAuditLogs.payload })
-    .from(staffAuditLogs)
-    .orderBy(desc(staffAuditLogs.timestamp), desc(staffAuditLogs.id));
-  return rows.map(({ payload }) => payload as StaffAuditLog);
+  const result = await auditPool.query<{ payload: StaffAuditLog }>(
+    "SELECT payload FROM staff_audit_logs ORDER BY timestamp DESC, id DESC",
+  );
+  return result.rows.map(({ payload }) => payload);
 }

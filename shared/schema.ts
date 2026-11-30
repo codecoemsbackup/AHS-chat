@@ -94,20 +94,6 @@ export const memberCustomRoles = pgTable(
   ],
 );
 
-export const staffAuditLogs = pgTable(
-  "staff_audit_logs",
-  {
-    id: varchar("id").primaryKey(),
-    timestamp: timestamp("timestamp", { withTimezone: true }).notNull(),
-    action: varchar("action").notNull(),
-    payload: jsonb("payload").$type<Record<string, unknown>>().notNull(),
-  },
-  (table) => [
-    index("staff_audit_logs_timestamp_idx").on(table.timestamp),
-    index("staff_audit_logs_action_timestamp_idx").on(table.action, table.timestamp),
-  ],
-);
-
 export const customRoleInputSchema = z.object({
   name: z.string().trim().min(1).max(32),
   color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
