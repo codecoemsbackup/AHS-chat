@@ -92,6 +92,26 @@ export const ruleSuggestions = pgTable(
   ],
 );
 
+export const contributionSuggestions = pgTable(
+  "contribution_suggestions",
+  {
+    id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+    userId: varchar("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    suggestion: text("suggestion").notNull(),
+    status: varchar("status").notNull().default("pending"),
+    resolutionReason: text("resolution_reason"),
+    noticeDismissed: boolean("notice_dismissed").notNull().default(false),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    resolvedAt: timestamp("resolved_at"),
+  },
+  (table) => [
+    index("contribution_suggestions_user_created_idx").on(table.userId, table.createdAt),
+    index("contribution_suggestions_status_created_idx").on(table.status, table.createdAt),
+  ],
+);
+
 export const publishedRules = pgTable(
   "published_rules",
   {
@@ -126,6 +146,15 @@ export const reviewRuleSuggestionSchema = z.object({
       message: "Edited rule text is required for approval with edits",
     });
   }
+});
+
+export const createContributionSuggestionSchema = z.object({
+  suggestion: z.string().trim().min(10).max(2000),
+});
+
+export const reviewContributionSuggestionSchema = z.object({
+  status: z.enum(["approved", "denied"]),
+  reason: z.string().trim().min(1).max(500),
 });
 
 export const siteAnnouncementInputSchema = z.object({
@@ -667,6 +696,7 @@ export type User = typeof users.$inferSelect;
 export type Server = typeof servers.$inferSelect;
 export type SiteAnnouncement = typeof siteAnnouncements.$inferSelect;
 export type RuleSuggestion = typeof ruleSuggestions.$inferSelect;
+export type ContributionSuggestion = typeof contributionSuggestions.$inferSelect;
 export type PublishedRule = typeof publishedRules.$inferSelect;
 export type FavoriteGif = typeof favoriteGifs.$inferSelect;
 export type FavoriteGifInput = z.infer<typeof favoriteGifInputSchema>;

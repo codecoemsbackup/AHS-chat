@@ -23,6 +23,8 @@ import SignupPage from "@/pages/signup";
 import FeaturesPage from "@/pages/features";
 import ContributePage from "@/pages/contribute";
 import ContributeRulesPage from "@/pages/contribute-rules";
+import ContributeSuggestionsPage from "@/pages/contribute-suggestions";
+import ContributionSuggestionNotices from "@/components/ContributionSuggestionNotices";
 
 function Router() {
   const { isAuthenticated, isLoading } = useAuth();
@@ -65,6 +67,9 @@ function Router() {
     return <FeaturesPage />;
   }
   const pathname = window.location.pathname.replace(/\/+$/, "") || "/";
+  if (pathname === "/contribute/suggestions") {
+    return <ContributeSuggestionsPage />;
+  }
   if (pathname === "/contribute/rules") {
     return <ContributeRulesPage />;
   }
@@ -137,6 +142,7 @@ function App() {
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
         <Toaster />
+        <ContributionSuggestionNotices />
         <AnnouncementNotice />
         <RuleSuggestionNotices />
         <Router />

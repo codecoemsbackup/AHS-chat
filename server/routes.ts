@@ -37,6 +37,8 @@ import {
   siteAnnouncementInputSchema,
   createRuleSuggestionSchema,
   reviewRuleSuggestionSchema,
+  createContributionSuggestionSchema,
+  reviewContributionSuggestionSchema,
   ruleContentSchema,
   createPollSchema,
   voteOnPollSchema,
@@ -303,6 +305,98 @@ export async function registerRoutes(app: Express): Promise<Server> {
         res.json(reviewed);
       } catch (error) {
         sendError(res, error, "Failed to review rule suggestion");
+      }
+    },
+  );
+
+  app.get("/api/contribution-suggestions/mine", isAuthenticated, async (req: any, res: Response) => {
+    try {
+      const actor = await activeUser(req, res, false);
+      if (!actor) return;
+      res.set("Cache-Control", "no-store");
+      res.json(await storage.getContributionSuggestionsByUser(actor.id));
+    } catch (error) {
+      sendError(res, error, "Failed to fetch your website suggestions", 500);
+    }
+  });
+
+  app.get("/api/contribution-suggestions/notices", isAuthenticated, async (req: any, res: Response) => {
+    try {
+      const actor = await activeUser(req, res, false);
+      if (!actor) return;
+      res.set("Cache-Control", "no-store");
+      res.json(await storage.getContributionSuggestionNotices(actor.id));
+    } catch (error) {
+      sendError(res, error, "Failed to fetch website suggestion decisions", 500);
+    }
+  });
+
+  app.post("/api/contribution-suggestions", isAuthenticated, async (req: any, res: Response) => {
+    try {
+      const actor = await activeUser(req, res, false);
+      if (!actor) return;
+      const parsed = createContributionSuggestionSchema.parse(req.body);
+      res.status(201).json(
+        await storage.createContributionSuggestion(actor.id, parsed.suggestion),
+      );
+    } catch (error) {
+      sendError(res, error, "Failed to submit website suggestion");
+    }
+  });
+
+  app.post(
+    "/api/contribution-suggestions/:suggestionId/dismiss",
+    isAuthenticated,
+    async (req: any, res: Response) => {
+      try {
+        const actor = await activeUser(req, res, false);
+        if (!actor) return;
+        const dismissed = await storage.dismissContributionSuggestionNotice(
+          actor.id,
+          req.params.suggestionId,
+        );
+        if (!dismissed) {
+          return res.status(404).json({ message: "Website suggestion notice not found" });
+        }
+        res.json({ dismissed: true });
+      } catch (error) {
+        sendError(res, error, "Failed to dismiss website suggestion notice", 500);
+      }
+    },
+  );
+
+  app.get("/api/contribution-suggestions/pending", isAuthenticated, async (req: any, res: Response) => {
+    try {
+      const actor = await activeUser(req, res, false);
+      if (!actor) return;
+      if (!actor.isOwner) return res.status(403).json({ message: "Owner permission required" });
+      res.set("Cache-Control", "no-store");
+      res.json(await storage.getPendingContributionSuggestions());
+    } catch (error) {
+      sendError(res, error, "Failed to fetch pending website suggestions", 500);
+    }
+  });
+
+  app.patch(
+    "/api/contribution-suggestions/:suggestionId",
+    isAuthenticated,
+    async (req: any, res: Response) => {
+      try {
+        const actor = await activeUser(req, res, false);
+        if (!actor) return;
+        if (!actor.isOwner) return res.status(403).json({ message: "Owner permission required" });
+        const parsed = reviewContributionSuggestionSchema.parse(req.body);
+        const reviewed = await storage.reviewContributionSuggestion(
+          req.params.suggestionId,
+          parsed.status,
+          parsed.reason,
+        );
+        if (!reviewed) {
+          return res.status(409).json({ message: "This suggestion has already been reviewed" });
+        }
+        res.json(reviewed);
+      } catch (error) {
+        sendError(res, error, "Failed to review website suggestion");
       }
     },
   );

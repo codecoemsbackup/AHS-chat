@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, ClipboardList } from "lucide-react";
+import { ArrowLeft, ArrowRight, ClipboardList, Lightbulb } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 export default function ContributePage() {
@@ -28,6 +28,22 @@ export default function ContributePage() {
             <span className="block font-semibold">Contribute to the website</span>
             <span className="mt-1 block text-sm text-muted-foreground">
               Share a rule idea for the owner to review.
+            </span>
+          </span>
+          <ArrowRight className="h-5 w-5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-1" aria-hidden="true" />
+        </a>
+
+        <a
+          href="/contribute/suggestions"
+          className="glass-panel group flex items-center gap-4 rounded-xl p-5 transition-colors hover:border-primary/60 hover:bg-muted/40"
+        >
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+            <Lightbulb className="h-5 w-5" aria-hidden="true" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-semibold">Website suggestions</span>
+            <span className="mt-1 block text-sm text-muted-foreground">
+              Suggest a feature or improvement for the owner to review.
             </span>
           </span>
           <ArrowRight className="h-5 w-5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-1" aria-hidden="true" />

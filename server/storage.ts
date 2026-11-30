@@ -3,6 +3,7 @@ import {
   favoriteGifs,
   siteAnnouncements,
   ruleSuggestions,
+  contributionSuggestions,
   publishedRules,
   users,
   servers,
@@ -24,6 +25,7 @@ import {
   type UpsertUser,
   type SiteAnnouncement,
   type RuleSuggestion,
+  type ContributionSuggestion,
   type PublishedRule,
   type FavoriteGif,
   type FavoriteGifInput,
@@ -206,6 +208,17 @@ export interface IStorage {
   publishSiteAnnouncement(message: string): Promise<SiteAnnouncement>;
   clearSiteAnnouncement(): Promise<boolean>;
   ensureRuleSuggestionSchema(): Promise<void>;
+  ensureContributionSuggestionSchema(): Promise<void>;
+  createContributionSuggestion(userId: string, suggestion: string): Promise<ContributionSuggestion>;
+  getContributionSuggestionsByUser(userId: string): Promise<ContributionSuggestion[]>;
+  getContributionSuggestionNotices(userId: string): Promise<ContributionSuggestion[]>;
+  dismissContributionSuggestionNotice(userId: string, suggestionId: string): Promise<boolean>;
+  getPendingContributionSuggestions(): Promise<Array<ContributionSuggestion & { username: string | null }>>;
+  reviewContributionSuggestion(
+    suggestionId: string,
+    status: "approved" | "denied",
+    reason: string,
+  ): Promise<ContributionSuggestion | undefined>;
   createRuleSuggestion(userId: string, suggestion: string): Promise<RuleSuggestion>;
   getRuleSuggestionsByUser(userId: string): Promise<RuleSuggestion[]>;
   getRuleSuggestionNotices(userId: string): Promise<RuleSuggestion[]>;
@@ -399,6 +412,105 @@ export class DatabaseStorage implements IStorage {
       ON rule_suggestions (user_id, created_at)`);
     await db.execute(sql`CREATE INDEX IF NOT EXISTS rule_suggestions_status_created_idx
       ON rule_suggestions (status, created_at)`);
+  }
+
+  async ensureContributionSuggestionSchema(): Promise<void> {
+    await db.execute(sql`CREATE TABLE IF NOT EXISTS contribution_suggestions (
+      id varchar PRIMARY KEY DEFAULT gen_random_uuid(),
+      user_id varchar NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      suggestion text NOT NULL,
+      status varchar NOT NULL DEFAULT 'pending',
+      resolution_reason text,
+      notice_dismissed boolean NOT NULL DEFAULT false,
+      created_at timestamp NOT NULL DEFAULT now(),
+      resolved_at timestamp
+    )`);
+    await db.execute(sql`CREATE INDEX IF NOT EXISTS contribution_suggestions_user_created_idx
+      ON contribution_suggestions (user_id, created_at)`);
+    await db.execute(sql`CREATE INDEX IF NOT EXISTS contribution_suggestions_status_created_idx
+      ON contribution_suggestions (status, created_at)`);
+  }
+
+  async createContributionSuggestion(
+    userId: string,
+    suggestion: string,
+  ): Promise<ContributionSuggestion> {
+    const [created] = await db
+      .insert(contributionSuggestions)
+      .values({ userId, suggestion })
+      .returning();
+    return created;
+  }
+
+  async getContributionSuggestionsByUser(userId: string): Promise<ContributionSuggestion[]> {
+    return db.select()
+      .from(contributionSuggestions)
+      .where(eq(contributionSuggestions.userId, userId))
+      .orderBy(desc(contributionSuggestions.createdAt));
+  }
+
+  async getContributionSuggestionNotices(userId: string): Promise<ContributionSuggestion[]> {
+    return db.select()
+      .from(contributionSuggestions)
+      .where(and(
+        eq(contributionSuggestions.userId, userId),
+        sql`${contributionSuggestions.status} <> 'pending'`,
+        eq(contributionSuggestions.noticeDismissed, false),
+      ))
+      .orderBy(asc(contributionSuggestions.resolvedAt));
+  }
+
+  async dismissContributionSuggestionNotice(userId: string, suggestionId: string): Promise<boolean> {
+    const updated = await db.update(contributionSuggestions)
+      .set({ noticeDismissed: true })
+      .where(and(
+        eq(contributionSuggestions.id, suggestionId),
+        eq(contributionSuggestions.userId, userId),
+        sql`${contributionSuggestions.status} <> 'pending'`,
+        eq(contributionSuggestions.noticeDismissed, false),
+      ))
+      .returning({ id: contributionSuggestions.id });
+    return updated.length > 0;
+  }
+
+  async getPendingContributionSuggestions(): Promise<
+    Array<ContributionSuggestion & { username: string | null }>
+  > {
+    return db.select({
+      id: contributionSuggestions.id,
+      userId: contributionSuggestions.userId,
+      suggestion: contributionSuggestions.suggestion,
+      status: contributionSuggestions.status,
+      resolutionReason: contributionSuggestions.resolutionReason,
+      noticeDismissed: contributionSuggestions.noticeDismissed,
+      createdAt: contributionSuggestions.createdAt,
+      resolvedAt: contributionSuggestions.resolvedAt,
+      username: users.username,
+    })
+      .from(contributionSuggestions)
+      .innerJoin(users, eq(users.id, contributionSuggestions.userId))
+      .where(eq(contributionSuggestions.status, "pending"))
+      .orderBy(asc(contributionSuggestions.createdAt));
+  }
+
+  async reviewContributionSuggestion(
+    suggestionId: string,
+    status: "approved" | "denied",
+    reason: string,
+  ): Promise<ContributionSuggestion | undefined> {
+    const [updated] = await db.update(contributionSuggestions)
+      .set({
+        status,
+        resolutionReason: reason,
+        noticeDismissed: false,
+        resolvedAt: new Date(),
+      })
+      .where(and(
+        eq(contributionSuggestions.id, suggestionId),
+        eq(contributionSuggestions.status, "pending"),
+      ))
+      .returning();
+    return updated;
   }
 
   async ensurePublishedRulesSchema(): Promise<void> {

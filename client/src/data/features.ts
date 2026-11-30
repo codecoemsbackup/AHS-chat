@@ -1,5 +1,13 @@
 export const releases = [
   {
+    date: "November 30, 2026",
+    title: "Website suggestion box",
+    features: [
+      "Submit website and feature ideas from the Contribute page and track their review status.",
+      "The site owner can approve or deny each suggestion with a required reason; submitters receive a decision notice.",
+    ],
+  },
+  {
     date: "November 29, 2026",
     title: "Send any file type",
     features: [
