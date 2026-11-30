@@ -1,6 +1,14 @@
 export const releases = [
   {
     date: "November 30, 2026",
+    title: "Persistent database audit history",
+    features: [
+      "Staff audit logs are stored in the database and remain available across Render deploys without relying on files on the Persistent Disk.",
+      "Existing JSON audit log files are imported on startup and removed only after successful import.",
+    ],
+  },
+  {
+    date: "November 30, 2026",
     title: "Custom member roles",
     features: [
       "Owners can create and color custom roles in Server settings under Roles, then assign or remove those labels from members.",
@@ -108,7 +116,7 @@ export const releases = [
       "Group chat creators can add accepted friends and remove members from group settings.",
       "Admin tools now record channel changes, message deletions, reactions, polls, member bans and renames, permission changes, and group-chat activity.",
       "Audit logs show the full event history and saved details, including deleted message text, sender names, attachment names, and poll details.",
-      "Audit history is saved to logs.json on the server's persistent storage and existing audit entries are carried forward.",
+      "Audit history is stored in the database; existing audit files are imported and removed from the persistent disk on startup.",
       "Login, sign-up, and Titan Bot requests include rate limits, security headers, safer session cookies, and protection against common web attacks.",
     ],
   },

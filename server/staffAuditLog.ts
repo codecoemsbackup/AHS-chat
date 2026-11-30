@@ -1,6 +1,9 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { readFile, unlink } from "node:fs/promises";
 import path from "node:path";
+import { desc, sql } from "drizzle-orm";
+import { staffAuditLogs } from "@shared/schema";
+import { db } from "./db";
 
 export type StaffAuditAction =
   | "message_deleted"
@@ -44,41 +47,98 @@ export type StaffAuditLog = {
   emoji?: string;
 };
 
-function getLogPath() {
-  const root = process.env.MESSAGE_ARCHIVE_DIR?.trim() || path.join(process.cwd(), "data");
-  return path.join(path.resolve(root), "logs.json");
+function getLegacyLogPaths() {
+  const root = path.resolve(
+    process.env.MESSAGE_ARCHIVE_DIR?.trim() || path.join(process.cwd(), "data"),
+  );
+  return [
+    path.join(root, "logs.json"),
+    path.join(root, "staff-audit-logs.jsonl"),
+  ];
 }
 
-function getLegacyLogPath() {
-  const root = process.env.MESSAGE_ARCHIVE_DIR?.trim() || path.join(process.cwd(), "data");
-  return path.join(path.resolve(root), "staff-audit-logs.jsonl");
+function isAuditRecord(value: unknown): value is StaffAuditLog {
+  if (!value || typeof value !== "object") return false;
+  const record = value as Partial<StaffAuditLog>;
+  return typeof record.id === "string" &&
+    typeof record.timestamp === "string" &&
+    typeof record.action === "string" &&
+    typeof record.actorName === "string";
 }
 
-async function readAuditRecords(): Promise<StaffAuditLog[]> {
+async function readLegacyRecords(filePath: string): Promise<StaffAuditLog[]> {
+  let contents: string;
   try {
-    const contents = await readFile(getLogPath(), "utf8");
-    const records: unknown = JSON.parse(contents);
-    if (!Array.isArray(records)) {
-      throw new Error("Audit log file must contain a JSON array");
-    }
-    return records as StaffAuditLog[];
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-  }
-
-  try {
-    const contents = await readFile(getLegacyLogPath(), "utf8");
-    return contents
-      .split("\n")
-      .filter(Boolean)
-      .map((line) => JSON.parse(line) as StaffAuditLog);
+    contents = await readFile(filePath, "utf8");
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
     throw error;
   }
+
+  if (filePath.endsWith(".json")) {
+    const records: unknown = JSON.parse(contents);
+    if (!Array.isArray(records) || !records.every(isAuditRecord)) {
+      throw new Error(`Audit log file has an invalid format: ${filePath}`);
+    }
+    return records;
+  }
+
+  return contents
+    .split("\n")
+    .filter((line) => line.trim().length > 0)
+    .map((line) => {
+      const record: unknown = JSON.parse(line);
+      if (!isAuditRecord(record)) {
+        throw new Error(`Audit log file contains an invalid record: ${filePath}`);
+      }
+      return record;
+    });
 }
 
-let pendingWrite = Promise.resolve();
+export async function migrateStaffAuditLogsFromDisk(): Promise<void> {
+  await db.execute(sql`CREATE TABLE IF NOT EXISTS staff_audit_logs (
+    id varchar PRIMARY KEY,
+    timestamp timestamptz NOT NULL,
+    action varchar NOT NULL,
+    payload jsonb NOT NULL
+  )`);
+  await db.execute(sql`CREATE INDEX IF NOT EXISTS staff_audit_logs_timestamp_idx
+    ON staff_audit_logs (timestamp)`);
+  await db.execute(sql`CREATE INDEX IF NOT EXISTS staff_audit_logs_action_timestamp_idx
+    ON staff_audit_logs (action, timestamp)`);
+
+  const filePaths = getLegacyLogPaths();
+  const records = new Map<string, StaffAuditLog>();
+  for (const filePath of filePaths) {
+    for (const record of await readLegacyRecords(filePath)) {
+      records.set(record.id, record);
+    }
+  }
+
+  const importedRecords = Array.from(records.values());
+  if (importedRecords.length) {
+    await db.transaction(async (transaction) => {
+      for (let offset = 0; offset < importedRecords.length; offset += 250) {
+        await transaction.insert(staffAuditLogs)
+          .values(importedRecords.slice(offset, offset + 250).map((record) => ({
+            id: record.id,
+            timestamp: new Date(record.timestamp),
+            action: record.action,
+            payload: record as unknown as Record<string, unknown>,
+          })))
+          .onConflictDoNothing();
+      }
+    });
+  }
+
+  for (const filePath of filePaths) {
+    try {
+      await unlink(filePath);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    }
+  }
+}
 
 export async function appendStaffAuditLog(
   event: Omit<StaffAuditLog, "id" | "timestamp">,
@@ -88,21 +148,18 @@ export async function appendStaffAuditLog(
     id: randomUUID(),
     timestamp: new Date().toISOString(),
   };
-  const write = pendingWrite.then(async () => {
-    const filePath = getLogPath();
-    await mkdir(path.dirname(filePath), { recursive: true });
-    const records = await readAuditRecords();
-    records.push(record);
-    const temporaryPath = `${filePath}.${randomUUID()}.tmp`;
-    await writeFile(temporaryPath, JSON.stringify(records), { encoding: "utf8" });
-    await rename(temporaryPath, filePath);
+  await db.insert(staffAuditLogs).values({
+    id: record.id,
+    timestamp: new Date(record.timestamp),
+    action: record.action,
+    payload: record as unknown as Record<string, unknown>,
   });
-  pendingWrite = write.catch(() => undefined);
-  await write;
   return record;
 }
 
 export async function getStaffAuditLogs(): Promise<StaffAuditLog[]> {
-  await pendingWrite;
-  return (await readAuditRecords()).reverse();
+  const rows = await db.select({ payload: staffAuditLogs.payload })
+    .from(staffAuditLogs)
+    .orderBy(desc(staffAuditLogs.timestamp), desc(staffAuditLogs.id));
+  return rows.map(({ payload }) => payload as StaffAuditLog);
 }

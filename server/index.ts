@@ -3,6 +3,7 @@ import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
 import { storage } from "./storage";
 import { ensureAuthHandoffSchema } from "./authHandoff";
+import { migrateStaffAuditLogsFromDisk } from "./staffAuditLog";
 
 const app = express();
 
@@ -51,6 +52,7 @@ app.use((req, res, next) => {
 
 (async () => {
   await storage.ensureDmSchema();
+  await migrateStaffAuditLogsFromDisk();
   await storage.ensureCustomRolesSchema();
   await storage.ensureRuleSuggestionSchema();
   await storage.ensureContributionSuggestionSchema();
