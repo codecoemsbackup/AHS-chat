@@ -47,6 +47,8 @@ export default function RuleSuggestionNotices() {
 
   const title = notice.status === "denied"
     ? "Rule suggestion denied"
+    : notice.status === "unapproved"
+      ? "Rule suggestion unapproved"
     : notice.status === "approved_edited"
       ? "Rule suggestion approved with edits"
       : "Rule suggestion approved";

@@ -45,6 +45,7 @@ export const releases = [
     features: [
       "Open the Contribute page from the chat sidebar or home page to submit rule suggestions and track their review status.",
       "Approving a suggestion automatically publishes it in the read-only #rules channel; owners can approve, deny, or edit and approve suggestions with a required reason.",
+      "Owners can unapprove a published suggested rule from Server settings; it is removed from #rules and marked unapproved rather than returned to the pending queue.",
       "Owners can add, edit, or remove published rules from the Rules tab in Server settings; published rule cards do not show who suggested them.",
       "Submitters receive a popup for each decision until they acknowledge it.",
     ],

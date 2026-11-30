@@ -311,6 +311,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
     },
   );
 
+  app.post(
+    "/api/rule-suggestions/:suggestionId/unapprove",
+    isAuthenticated,
+    async (req: any, res: Response) => {
+      try {
+        const actor = await activeUser(req, res, false);
+        if (!actor) return;
+        if (!actor.isOwner) return res.status(403).json({ message: "Owner permission required" });
+        const unapproved = await storage.unapproveRuleSuggestion(req.params.suggestionId);
+        if (!unapproved) {
+          return res.status(409).json({ message: "This suggestion is not currently approved" });
+        }
+        res.json(unapproved);
+      } catch (error) {
+        sendError(res, error, "Failed to unapprove rule suggestion");
+      }
+    },
+  );
+
   app.get("/api/contribution-suggestions/mine", isAuthenticated, async (req: any, res: Response) => {
     try {
       const actor = await activeUser(req, res, false);

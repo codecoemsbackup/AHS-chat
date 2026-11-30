@@ -671,6 +671,19 @@ function RulesSettings() {
     );
   };
 
+  const unapproveRule = (rule: PublishedRule) => {
+    if (!rule.sourceSuggestionId) return;
+    if (!window.confirm("Unapprove this suggested rule and remove it from #rules?")) return;
+    void saveRule(
+      () => apiRequest(
+        `/api/rule-suggestions/${rule.sourceSuggestionId}/unapprove`,
+        "POST",
+        {},
+      ),
+      "The suggestion was unapproved and removed from #rules.",
+    );
+  };
+
   return (
     <div className="space-y-5">
       <form onSubmit={addRule} className="space-y-3 rounded-lg border border-border bg-muted/30 p-4">
@@ -748,6 +761,17 @@ function RulesSettings() {
                 >
                   <Trash2 className="h-4 w-4 text-destructive" />
                 </Button>
+                {rule.sourceSuggestionId && (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    disabled={saving}
+                    onClick={() => unapproveRule(rule)}
+                  >
+                    Unapprove
+                  </Button>
+                )}
               </div>
             )}
           </article>

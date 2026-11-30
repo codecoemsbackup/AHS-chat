@@ -242,6 +242,7 @@ export interface IStorage {
     reason: string,
     approvedText: string | null,
   ): Promise<RuleSuggestion | undefined>;
+  unapproveRuleSuggestion(suggestionId: string): Promise<RuleSuggestion | undefined>;
   ensurePublishedRulesSchema(): Promise<void>;
   getPublishedRules(): Promise<PublishedRule[]>;
   createPublishedRule(content: string): Promise<PublishedRule>;
@@ -700,6 +701,28 @@ export class DatabaseStorage implements IStorage {
           sourceSuggestionId: updated.id,
         });
       }
+      return updated;
+    });
+  }
+
+  async unapproveRuleSuggestion(suggestionId: string): Promise<RuleSuggestion | undefined> {
+    return db.transaction(async (transaction) => {
+      const [updated] = await transaction.update(ruleSuggestions)
+        .set({
+          status: "unapproved",
+          resolutionReason: "The owner withdrew approval for this rule.",
+          approvedText: null,
+          noticeDismissed: false,
+          resolvedAt: new Date(),
+        })
+        .where(and(
+          eq(ruleSuggestions.id, suggestionId),
+          inArray(ruleSuggestions.status, ["approved", "approved_edited"]),
+        ))
+        .returning();
+      if (!updated) return undefined;
+      await transaction.delete(publishedRules)
+        .where(eq(publishedRules.sourceSuggestionId, suggestionId));
       return updated;
     });
   }
