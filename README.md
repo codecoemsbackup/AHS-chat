@@ -10,7 +10,7 @@ Accepted friends can be given a private nickname that only the person who set it
 
 Use **Your notes** in the chat sidebar to open a private direct-message conversation with yourself for notes and reminders.
 
-Chat attachments support any file type up to 8 MB. GIF, JPG, PNG, and WEBP attachments keep their existing inline previews; other types appear as downloadable files.
+Chat attachments support any file type up to 8 MB. GIF, JPG, PNG, and WEBP attachments keep their existing inline previews; other types appear as downloadable files. Click a displayed image to open a larger preview, scroll over it to zoom toward the pointer, and use the preview's download button to save it.
 
 Signed-in chat routes use `/server/<channel>` for channels, `/dms/<username>` for direct messages, and `/groups/<id>` for group chats. The root route redirects to the default channel.
 

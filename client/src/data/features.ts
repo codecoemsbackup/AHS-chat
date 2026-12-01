@@ -1,5 +1,13 @@
 export const releases = [
   {
+    date: "December 1, 2026",
+    title: "Image preview zoom",
+    features: [
+      "Click a displayed image to open a larger preview, then scroll to zoom in or out toward the pointer.",
+      "Download images from the preview using the download button beside the close button.",
+    ],
+  },
+  {
     date: "November 30, 2026",
     title: "Personal display names",
     features: [
