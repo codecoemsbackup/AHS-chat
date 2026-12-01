@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import { AtSign, Download, FileText, Reply, Star, Trash2 } from "lucide-react";
 import UserAvatar from "./UserAvatar";
 import CodeCoemsCrown from "./CodeCoemsCrown";
@@ -7,6 +7,7 @@ import { formatFileSize } from "@/lib/fileUploads";
 import type { MessageReactionSummary, MessageReplyPreview } from "@shared/schema";
 import MessageReactions from "@/components/MessageReactions";
 import useFavoriteGifs from "@/hooks/useFavoriteGifs";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
 
 function getGifLinks(message: string): string[] {
   const links = new Set<string>();
@@ -114,6 +115,7 @@ export default function ChatBubble({
   reactionsDisabled = false,
 }: ChatBubbleProps) {
   const { isFavorite, toggleFavorite } = useFavoriteGifs();
+  const [imagePreview, setImagePreview] = useState<{ url: string; name: string } | null>(null);
   const escapedMentionNames = mentionNames
     .filter(Boolean)
     .sort((a, b) => b.length - a.length)
@@ -206,11 +208,13 @@ export default function ChatBubble({
                     <Fragment key={url}>
                       <br />
                       <span className="group/gif relative mt-2 inline-block max-w-full">
-                        <a
-                          href={url}
-                          target="_blank"
-                          rel="noreferrer"
-                          aria-label="Open GIF"
+                        <button
+                          type="button"
+                          onClick={() => setImagePreview({
+                            url,
+                            name: url.split("/").pop()?.split("?")[0] || "image.gif",
+                          })}
+                          aria-label="Preview GIF"
                         >
                           <img
                             src={url}
@@ -218,7 +222,7 @@ export default function ChatBubble({
                             loading="lazy"
                             className="block max-h-64 max-w-full rounded object-contain"
                           />
-                        </a>
+                        </button>
                         {!isSent && (
                           <Button
                             type="button"
@@ -247,19 +251,17 @@ export default function ChatBubble({
           )}
           {attachment && (attachment.mimeType.toLowerCase() === "image/gif" ? (
             <span className="group/gif relative mt-2 inline-block max-w-full">
-              <a
-                href={attachment.url}
-                target="_blank"
-                rel="noreferrer"
-                download={attachment.name}
-                aria-label="Open GIF attachment"
+              <button
+                type="button"
+                onClick={() => setImagePreview({ url: attachment.url, name: attachment.name })}
+                aria-label={`Preview ${attachment.name}`}
               >
                 <img
                   src={attachment.url}
                   alt={attachment.name}
                   className="max-h-64 max-w-full rounded object-contain"
                 />
-              </a>
+              </button>
               {!isSent && (
                 <Button
                   type="button"
@@ -288,34 +290,37 @@ export default function ChatBubble({
               )}
             </span>
           ) : (
-            <a
-              href={attachment.url}
-              target="_blank"
-              rel="noreferrer"
-              download={attachment.name}
-              className="mt-1 flex max-w-full items-center gap-2 rounded-lg border border-current/15 bg-background/50 p-2 text-left transition-colors hover:bg-background/80"
-            >
-              {["image/gif", "image/jpeg", "image/png", "image/webp"].includes(
-                attachment.mimeType.toLowerCase(),
-              ) ? (
+            ["image/jpeg", "image/png", "image/webp"].includes(attachment.mimeType.toLowerCase()) ? (
+              <button
+                type="button"
+                className="mt-1 block max-w-full"
+                onClick={() => setImagePreview({ url: attachment.url, name: attachment.name })}
+                aria-label={`Preview ${attachment.name}`}
+              >
                 <img
                   src={attachment.url}
                   alt={attachment.name}
                   className="max-h-64 max-w-full rounded object-contain"
                 />
-              ) : (
-                <>
-                  <FileText className="h-5 w-5 shrink-0" />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-xs font-medium">{attachment.name}</span>
-                    <span className="block text-[11px] opacity-70">
-                      {formatFileSize(attachment.size)}
-                    </span>
+              </button>
+            ) : (
+              <a
+                href={attachment.url}
+                target="_blank"
+                rel="noreferrer"
+                download={attachment.name}
+                className="mt-1 flex max-w-full items-center gap-2 rounded-lg border border-current/15 bg-background/50 p-2 text-left transition-colors hover:bg-background/80"
+              >
+                <FileText className="h-5 w-5 shrink-0" />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-xs font-medium">{attachment.name}</span>
+                  <span className="block text-[11px] opacity-70">
+                    {formatFileSize(attachment.size)}
                   </span>
-                  <Download className="h-4 w-4 shrink-0 opacity-70" />
-                </>
-              )}
-            </a>
+                </span>
+                <Download className="h-4 w-4 shrink-0 opacity-70" />
+              </a>
+            )
           ))}
           {canDelete && onDelete && (
             <Button
@@ -355,6 +360,30 @@ export default function ChatBubble({
           {timestamp}
         </span>
       </div>
+      <Dialog open={imagePreview !== null} onOpenChange={(open) => {
+        if (!open) setImagePreview(null);
+      }}>
+        <DialogContent className="flex max-h-[95dvh] w-[95vw] max-w-5xl items-center justify-center border-0 bg-black/90 p-12">
+          {imagePreview && (
+            <>
+              <a
+                href={imagePreview.url}
+                download={imagePreview.name}
+                className="absolute right-12 top-2 z-10 inline-flex h-8 w-8 items-center justify-center rounded-sm opacity-70 transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
+                aria-label={`Download ${imagePreview.name}`}
+                title="Download image"
+              >
+                <Download className="h-4 w-4" />
+              </a>
+              <img
+                src={imagePreview.url}
+                alt={imagePreview.name}
+                className="max-h-[80dvh] max-w-full object-contain"
+              />
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
