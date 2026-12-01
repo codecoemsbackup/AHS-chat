@@ -1,4 +1,4 @@
-import { Fragment, useState, type ReactNode } from "react";
+import { Fragment, useRef, useState, type ReactNode, type WheelEvent } from "react";
 import { AtSign, Download, FileText, Reply, Star, Trash2 } from "lucide-react";
 import UserAvatar from "./UserAvatar";
 import CodeCoemsCrown from "./CodeCoemsCrown";
@@ -116,6 +116,9 @@ export default function ChatBubble({
 }: ChatBubbleProps) {
   const { isFavorite, toggleFavorite } = useFavoriteGifs();
   const [imagePreview, setImagePreview] = useState<{ url: string; name: string } | null>(null);
+  const [imageZoom, setImageZoom] = useState({ scale: 1, x: 0, y: 0 });
+  const imageZoomRef = useRef(imageZoom);
+  const previewImageRef = useRef<HTMLImageElement>(null);
   const escapedMentionNames = mentionNames
     .filter(Boolean)
     .sort((a, b) => b.length - a.length)
@@ -125,6 +128,45 @@ export default function ChatBubble({
     : null;
   const messageParts = mentionPattern ? message.split(mentionPattern) : [message];
   const gifLinks = getGifLinks(message);
+
+  const openImagePreview = (url: string, name: string) => {
+    const zoom = { scale: 1, x: 0, y: 0 };
+    imageZoomRef.current = zoom;
+    setImageZoom(zoom);
+    setImagePreview({ url, name });
+  };
+
+  const closeImagePreview = () => {
+    setImagePreview(null);
+    const zoom = { scale: 1, x: 0, y: 0 };
+    imageZoomRef.current = zoom;
+    setImageZoom(zoom);
+  };
+
+  const zoomImageAtPointer = (event: WheelEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    const image = previewImageRef.current;
+    if (!image) return;
+
+    const current = imageZoomRef.current;
+    const bounds = image.getBoundingClientRect();
+    const nextScale = Math.min(5, Math.max(1, current.scale * Math.exp(-event.deltaY * 0.002)));
+    if (nextScale === current.scale) return;
+
+    const pointX = (event.clientX - bounds.left) / current.scale;
+    const pointY = (event.clientY - bounds.top) / current.scale;
+    const baseLeft = bounds.left - current.x;
+    const baseTop = bounds.top - current.y;
+    const next = nextScale === 1
+      ? { scale: 1, x: 0, y: 0 }
+      : {
+          scale: nextScale,
+          x: event.clientX - baseLeft - pointX * nextScale,
+          y: event.clientY - baseTop - pointY * nextScale,
+        };
+    imageZoomRef.current = next;
+    setImageZoom(next);
+  };
 
   return (
     <div
@@ -210,10 +252,10 @@ export default function ChatBubble({
                       <span className="group/gif relative mt-2 inline-block max-w-full">
                         <button
                           type="button"
-                          onClick={() => setImagePreview({
+                          onClick={() => openImagePreview(
                             url,
-                            name: url.split("/").pop()?.split("?")[0] || "image.gif",
-                          })}
+                            url.split("/").pop()?.split("?")[0] || "image.gif",
+                          )}
                           aria-label="Preview GIF"
                         >
                           <img
@@ -253,7 +295,7 @@ export default function ChatBubble({
             <span className="group/gif relative mt-2 inline-block max-w-full">
               <button
                 type="button"
-                onClick={() => setImagePreview({ url: attachment.url, name: attachment.name })}
+                onClick={() => openImagePreview(attachment.url, attachment.name)}
                 aria-label={`Preview ${attachment.name}`}
               >
                 <img
@@ -294,7 +336,7 @@ export default function ChatBubble({
               <button
                 type="button"
                 className="mt-1 block max-w-full"
-                onClick={() => setImagePreview({ url: attachment.url, name: attachment.name })}
+                onClick={() => openImagePreview(attachment.url, attachment.name)}
                 aria-label={`Preview ${attachment.name}`}
               >
                 <img
@@ -361,7 +403,7 @@ export default function ChatBubble({
         </span>
       </div>
       <Dialog open={imagePreview !== null} onOpenChange={(open) => {
-        if (!open) setImagePreview(null);
+        if (!open) closeImagePreview();
       }}>
         <DialogContent className="flex max-h-[95dvh] w-[95vw] max-w-5xl items-center justify-center border-0 bg-black/90 p-12">
           {imagePreview && (
@@ -375,11 +417,23 @@ export default function ChatBubble({
               >
                 <Download className="h-4 w-4" />
               </a>
-              <img
-                src={imagePreview.url}
-                alt={imagePreview.name}
-                className="max-h-[80dvh] max-w-full object-contain"
-              />
+              <div
+                className="flex h-[80dvh] w-full items-center justify-center overflow-hidden"
+                onWheel={zoomImageAtPointer}
+                aria-label="Image preview. Scroll to zoom."
+              >
+                <img
+                  ref={previewImageRef}
+                  src={imagePreview.url}
+                  alt={imagePreview.name}
+                  draggable={false}
+                  className="max-h-[80dvh] max-w-full select-none object-contain"
+                  style={{
+                    transform: `translate(${imageZoom.x}px, ${imageZoom.y}px) scale(${imageZoom.scale})`,
+                    transformOrigin: "top left",
+                  }}
+                />
+              </div>
             </>
           )}
         </DialogContent>
