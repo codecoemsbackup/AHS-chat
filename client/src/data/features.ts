@@ -1,6 +1,14 @@
 export const releases = [
   {
     date: "December 1, 2026",
+    title: "Anura browser panel",
+    features: [
+      "Open Anura from the chat sidebar beside Appearance and use its browser to navigate to youtube.com.",
+      "Anura runs as an external service embedded in a panel; its browsing and Wisp connection are provided by Anura.",
+    ],
+  },
+  {
+    date: "December 1, 2026",
     title: "Google sign-in",
     features: [
       "Sign in to an existing AHS Chat account with its verified PISD Google email.",

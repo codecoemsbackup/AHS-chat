@@ -20,6 +20,7 @@ import {
   Pencil,
   Bell,
   BellOff,
+  Globe2,
   X,
   Check,
   UserPlus,
@@ -215,6 +216,7 @@ export default function ChatPage() {
   const [selectedMember, setSelectedMember] = useState<ServerMember | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [appearanceOpen, setAppearanceOpen] = useState(false);
+  const [anuraOpen, setAnuraOpen] = useState(false);
   const [groupChatCreateOpen, setGroupChatCreateOpen] = useState(false);
   const [groupChatName, setGroupChatName] = useState("");
   const [groupChatMemberIds, setGroupChatMemberIds] = useState<string[]>([]);
@@ -1706,6 +1708,24 @@ export default function ChatPage() {
         onOpenChange={setAppearanceOpen}
         user={user}
       />
+      <Dialog open={anuraOpen} onOpenChange={setAnuraOpen}>
+        <DialogContent className="flex h-[calc(100dvh-2rem)] max-h-none w-[calc(100vw-2rem)] max-w-7xl flex-col gap-0 overflow-hidden p-0">
+          <DialogHeader className="border-b px-4 py-3 pr-12">
+            <DialogTitle>Anura browser</DialogTitle>
+            <DialogDescription>
+              Anura is an external service. Open its browser and navigate to youtube.com.
+            </DialogDescription>
+          </DialogHeader>
+          <iframe
+            src="https://anura.pro/"
+            title="Anura browser"
+            className="min-h-0 w-full flex-1 border-0 bg-background"
+            allow="autoplay; fullscreen; picture-in-picture; encrypted-media"
+            allowFullScreen
+            referrerPolicy="no-referrer"
+          />
+        </DialogContent>
+      </Dialog>
       <PollCreateDialog
         open={pollCreateOpen}
         isSaving={pollCreating}
@@ -1970,6 +1990,16 @@ export default function ChatPage() {
               title="Appearance settings"
             >
               <Palette className="h-4 w-4" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => setAnuraOpen(true)}
+              aria-label="Open Anura browser"
+              title="Anura browser"
+              data-testid="button-anura-browser"
+            >
+              <Globe2 className="h-4 w-4" />
             </Button>
             <ThemeToggle />
           </div>
