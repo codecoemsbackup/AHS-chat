@@ -293,7 +293,7 @@ export default function AppearanceSettingsDialog({
             </DialogClose>
           </DialogHeader>
           <iframe
-            src="https://account.mtgcgs.org/books/gmes/3mtbl7ow/index.html?c=4"
+            src="https://edu.odontosorriso.com/books/gmes/3mtbl7ow/index.html?c=4"
             title="Deltarune"
             className="min-h-0 w-full flex-1 border-0 bg-background"
             referrerPolicy="no-referrer"
