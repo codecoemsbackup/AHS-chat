@@ -302,7 +302,7 @@ export default function GroupChatPanel({
                       })
                     : "Now"}
                   isSent={message.senderId === currentUserId}
-                  senderName={message.sender.nickname || message.sender.username || "Member"}
+                  senderName={message.sender.nickname || message.sender.displayName || message.sender.username || "Member"}
                   senderColor={message.sender.usernameColor}
                   avatarUrl={message.sender.profileImageUrl}
                 />
@@ -393,7 +393,7 @@ export default function GroupChatPanel({
             </div>
             <div className="max-h-48 space-y-1 overflow-y-auto">
               {groupChat.members.map((member) => {
-                const memberName = member.nickname || member.username || "Member";
+                const memberName = member.nickname || member.displayName || member.username || "Member";
                 const isGroupCreator = member.id === groupChat.creatorId;
                 return (
                   <div key={member.id} className="flex items-center gap-2 rounded-md px-2 py-1.5">
@@ -429,7 +429,7 @@ export default function GroupChatPanel({
                   !groupChat.members.some((member) => member.id === friend.peer.id),
                 )
                 .map((friend) => {
-                  const friendName = friend.peer.nickname || friend.peer.username || "Member";
+                  const friendName = friend.peer.nickname || friend.peer.displayName || friend.peer.username || "Member";
                   return (
                     <div key={friend.peer.id} className="flex items-center gap-2 rounded-md px-2 py-1.5">
                       <UserAvatar
@@ -510,7 +510,7 @@ export default function GroupChatPanel({
             <AlertDialogTitle>Remove this member?</AlertDialogTitle>
             <AlertDialogDescription>
               {memberToRemove
-                ? `${memberToRemove.nickname || memberToRemove.username || "This member"} will lose access to this group chat.`
+                ? `${memberToRemove.nickname || memberToRemove.displayName || memberToRemove.username || "This member"} will lose access to this group chat.`
                 : ""}
             </AlertDialogDescription>
           </AlertDialogHeader>

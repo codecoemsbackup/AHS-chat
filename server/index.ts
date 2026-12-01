@@ -63,6 +63,7 @@ app.use((req, res, next) => {
   await storage.ensureFriendsAndGroupChatsSchema();
   await storage.ensureUploadsSchema();
   await storage.ensureCustomStatusSchema();
+  await storage.ensureDisplayNameSchema();
   await storage.ensureDoNotDisturbSchema();
   await storage.ensureAppearanceSchema();
   await storage.ensurePollsSchema();

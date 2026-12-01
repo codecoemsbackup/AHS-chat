@@ -23,6 +23,7 @@ import {
   updateFriendNicknameSchema,
   updateUsernameSchema,
   updateCustomStatusSchema,
+  updateDisplayNameSchema,
   updateDoNotDisturbSchema,
   updateAppearanceSchema,
   updateChannelSchema,
@@ -736,6 +737,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json(publicUser(user, actor));
     } catch (error: any) {
       sendError(res, error, "Failed to update status");
+    }
+  });
+
+  app.patch("/api/profile/display-name", isAuthenticated, async (req: any, res: Response) => {
+    try {
+      const actor = await activeUser(req, res);
+      if (!actor) return;
+      const parsed = updateDisplayNameSchema.parse(req.body);
+      const user = await storage.updateDisplayName(actor.id, parsed.displayName || null);
+      ioFor(app)?.to(SERVER_ROOM).emit("member:updated", publicUser(user));
+      res.json(publicUser(user, actor));
+    } catch (error) {
+      sendError(res, error, "Failed to update display name");
     }
   });
 

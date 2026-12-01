@@ -39,6 +39,7 @@ export const users = pgTable(
     email: varchar("email").unique(),
     firstName: varchar("first_name"),
     lastName: varchar("last_name"),
+    displayName: varchar("display_name", { length: 40 }),
     profileImageUrl: varchar("profile_image_url"),
     customStatus: varchar("custom_status", { length: 80 }),
     doNotDisturb: boolean("do_not_disturb").notNull().default(false),
@@ -645,6 +646,10 @@ export const updateCustomStatusSchema = z.object({
   customStatus: z.string().trim().max(80),
 });
 
+export const updateDisplayNameSchema = z.object({
+  displayName: z.string().trim().max(40),
+});
+
 export const updateDoNotDisturbSchema = z.object({
   enabled: z.boolean(),
 });
@@ -849,26 +854,26 @@ export type DmConversation = typeof dmConversations.$inferSelect;
 export type DmMessage = typeof dmMessages.$inferSelect;
 export type TitanBotMessage = typeof titanBotMessages.$inferSelect;
 export type DmConversationWithPeer = DmConversation & {
-  peer: Pick<User, "id" | "username" | "firstName" | "profileImageUrl" | "status" | "customStatus" | "isOwner" | "usernameColor"> & {
+  peer: Pick<User, "id" | "username" | "displayName" | "firstName" | "profileImageUrl" | "status" | "customStatus" | "isOwner" | "usernameColor"> & {
     nickname?: string | null;
   };
   isIncoming: boolean;
 };
 export type DmMessageWithSender = DmMessage & {
-  sender: Pick<User, "id" | "username" | "firstName" | "profileImageUrl" | "usernameColor"> & {
+  sender: Pick<User, "id" | "username" | "displayName" | "firstName" | "profileImageUrl" | "usernameColor"> & {
     nickname?: string | null;
   };
   reply?: MessageReplyPreview;
   reactions?: MessageReactionSummary[];
 };
 export type GroupChat = typeof groupChats.$inferSelect;
-export type GroupChatMember = Pick<User, "id" | "username" | "profileImageUrl" | "usernameColor"> & {
+export type GroupChatMember = Pick<User, "id" | "username" | "displayName" | "profileImageUrl" | "usernameColor"> & {
   nickname: string | null;
 };
 export type GroupChatWithMembers = GroupChat & { members: GroupChatMember[] };
 export type GroupChatMessage = typeof groupChatMessages.$inferSelect;
 export type GroupChatMessageWithSender = GroupChatMessage & {
-  sender: Pick<User, "id" | "username" | "profileImageUrl" | "usernameColor"> & {
+  sender: Pick<User, "id" | "username" | "displayName" | "profileImageUrl" | "usernameColor"> & {
     nickname: string | null;
   };
 };

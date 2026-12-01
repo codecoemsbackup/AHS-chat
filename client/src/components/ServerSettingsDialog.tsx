@@ -353,7 +353,7 @@ export default function ServerSettingsDialog({
                           </div>
                         ) : (
                           <p className="flex items-center gap-1 font-medium truncate">
-                            <span className="truncate">{member.username || member.firstName || "Unnamed member"}</span>
+                            <span className="truncate">{member.displayName || member.username || member.firstName || "Unnamed member"}</span>
                             <CodeCoemsCrown username={member.username} />
                           </p>
                         )}
@@ -565,7 +565,7 @@ function RolesSettings({ members }: { members: ServerMember[] }) {
                     .filter((member) => !member.roles.some((item) => item.id === role.id))
                     .map((member) => (
                       <option key={member.id} value={member.id}>
-                        {member.username || member.firstName || "Unnamed member"}
+                        {member.displayName || member.username || member.firstName || "Unnamed member"}
                       </option>
                     ))}
                 </select>
@@ -585,7 +585,7 @@ function RolesSettings({ members }: { members: ServerMember[] }) {
               <div className="flex flex-wrap gap-2">
                 {assignedMembers.length ? assignedMembers.map((member) => (
                   <Badge key={member.id} variant="secondary" className="gap-1">
-                    {member.username || member.firstName || "Unnamed member"}
+                    {member.displayName || member.username || member.firstName || "Unnamed member"}
                     <button
                       type="button"
                       onClick={() => updateMemberRoles(member, role.id, false)}

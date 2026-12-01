@@ -131,6 +131,7 @@ async function archiveOldestChannelMessage(
         emoji: messageReactions.emoji,
         userId: messageReactions.userId,
         username: users.username,
+        displayName: users.displayName,
         firstName: users.firstName,
       })
       .from(messageReactions)
@@ -141,6 +142,7 @@ async function archiveOldestChannelMessage(
         userId: pollVotes.userId,
         optionIndex: pollVotes.optionIndex,
         username: users.username,
+        displayName: users.displayName,
         firstName: users.firstName,
       })
       .from(pollVotes)
@@ -152,7 +154,7 @@ async function archiveOldestChannelMessage(
     reactions: reactions.map((reaction) => ({
       emoji: reaction.emoji,
       userId: reaction.userId,
-      name: reaction.username || reaction.firstName || "Member",
+      name: reaction.displayName || reaction.username || reaction.firstName || "Member",
     })),
     votes,
   };
@@ -257,6 +259,7 @@ export interface IStorage {
   updateRealName(userId: string, firstName: string, lastName: string): Promise<User>;
   updateUserStatus(userId: string, status: string): Promise<void>;
   updateCustomStatus(userId: string, customStatus: string | null): Promise<User>;
+  updateDisplayName(userId: string, displayName: string | null): Promise<User>;
   updateDoNotDisturb(userId: string, enabled: boolean): Promise<User>;
   updateAppearance(userId: string, themeColor: string, usernameColor: string): Promise<User>;
   updateUsername(userId: string, username: string): Promise<User>;
@@ -860,6 +863,15 @@ export class DatabaseStorage implements IStorage {
     return user;
   }
 
+  async updateDisplayName(userId: string, displayName: string | null): Promise<User> {
+    const [user] = await db
+      .update(users)
+      .set({ displayName, updatedAt: new Date() })
+      .where(eq(users.id, userId))
+      .returning();
+    return user;
+  }
+
   async updateDoNotDisturb(userId: string, enabled: boolean): Promise<User> {
     const [user] = await db
       .update(users)
@@ -1067,6 +1079,10 @@ export class DatabaseStorage implements IStorage {
 
   async ensureCustomStatusSchema(): Promise<void> {
     await db.execute(sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS custom_status varchar(80)`);
+  }
+
+  async ensureDisplayNameSchema(): Promise<void> {
+    await db.execute(sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS display_name varchar(40)`);
   }
 
   async ensureDoNotDisturbSchema(): Promise<void> {
@@ -1394,6 +1410,7 @@ export class DatabaseStorage implements IStorage {
             messageId: pollVotes.messageId,
             optionIndex: pollVotes.optionIndex,
             username: users.username,
+            displayName: users.displayName,
             firstName: users.firstName,
           })
           .from(pollVotes)
@@ -1415,7 +1432,11 @@ export class DatabaseStorage implements IStorage {
       if (!archivedRecord) continue;
       votesByMessage.set(
         message.id,
-        archivedRecord.votes.map((vote) => ({ ...vote, messageId: message.id })),
+        archivedRecord.votes.map((vote) => ({
+          ...vote,
+          displayName: vote.displayName ?? null,
+          messageId: message.id,
+        })),
       );
     }
     const reactionsByMessage = await this.getMessageReactions(
@@ -1541,6 +1562,7 @@ export class DatabaseStorage implements IStorage {
           userId: pollVotes.userId,
           optionIndex: pollVotes.optionIndex,
           username: users.username,
+          displayName: users.displayName,
           firstName: users.firstName,
         })
         .from(pollVotes)
@@ -1564,6 +1586,7 @@ export class DatabaseStorage implements IStorage {
       userId: string;
       optionIndex: number;
       username: string | null;
+      displayName: string | null;
       firstName: string | null;
     }>,
     userId?: string,
@@ -1581,7 +1604,7 @@ export class DatabaseStorage implements IStorage {
       if (includeVoters) {
         votersByOption[vote.optionIndex].push({
           userId: vote.userId,
-          name: vote.username || "Member",
+          name: vote.displayName || vote.username || "Member",
         });
       }
     }
@@ -1630,14 +1653,14 @@ export class DatabaseStorage implements IStorage {
       );
       if (!archived) return message;
       const [sender] = await db
-        .select({ username: users.username })
+        .select({ username: users.username, displayName: users.displayName })
         .from(users)
         .where(eq(users.id, archived.message.senderId));
       const reply: MessageReplyPreview = {
         id: archived.message.id,
         content: archived.message.content,
         senderId: archived.message.senderId,
-        senderName: sender?.username || "Member",
+        senderName: sender?.displayName || sender?.username || "Member",
       };
       return { ...message, reply };
     }
@@ -1645,7 +1668,7 @@ export class DatabaseStorage implements IStorage {
       id: row.message.id,
       content: row.message.content,
       senderId: row.message.senderId,
-      senderName: row.sender.username || "Member",
+      senderName: row.sender.displayName || row.sender.username || "Member",
     };
     return { ...message, reply };
   }
@@ -1679,6 +1702,7 @@ export class DatabaseStorage implements IStorage {
         emoji: messageReactions.emoji,
         userId: messageReactions.userId,
         username: users.username,
+        displayName: users.displayName,
         firstName: users.firstName,
       })
       .from(messageReactions)
@@ -1690,7 +1714,7 @@ export class DatabaseStorage implements IStorage {
       current.push({
         emoji: row.emoji,
         userId: row.userId,
-        name: row.username || row.firstName || "Member",
+        name: row.displayName || row.username || row.firstName || "Member",
       });
       grouped.set(row.messageId, current);
     }
@@ -1780,6 +1804,7 @@ export class DatabaseStorage implements IStorage {
       peer: {
         id: peer.id,
         username: peer.username,
+        displayName: peer.displayName,
         firstName: canViewRealNames || peer.id === userId ? peer.firstName : null,
         profileImageUrl: peer.profileImageUrl,
         status: peer.status,
@@ -1864,6 +1889,7 @@ export class DatabaseStorage implements IStorage {
       .select({
         id: users.id,
         username: users.username,
+        displayName: users.displayName,
         profileImageUrl: users.profileImageUrl,
         usernameColor: users.usernameColor,
         nickname: friendNicknames.nickname,
@@ -2096,6 +2122,7 @@ export class DatabaseStorage implements IStorage {
       sender: {
         id: sender.id,
         username: sender.username,
+        displayName: sender.displayName,
         profileImageUrl: sender.profileImageUrl,
         usernameColor: sender.usernameColor,
         nickname: nickname || null,
@@ -2119,6 +2146,7 @@ export class DatabaseStorage implements IStorage {
       .select({
         id: users.id,
         username: users.username,
+        displayName: users.displayName,
         profileImageUrl: users.profileImageUrl,
         usernameColor: users.usernameColor,
       })
@@ -2160,6 +2188,7 @@ export class DatabaseStorage implements IStorage {
       peer: {
         id: row.peer.id,
         username: row.peer.username,
+        displayName: row.peer.displayName,
         firstName: canViewRealNames || row.peer.id === userId ? row.peer.firstName : null,
         profileImageUrl: row.peer.profileImageUrl,
         status: row.peer.status,
@@ -2322,6 +2351,7 @@ export class DatabaseStorage implements IStorage {
         sender: {
           id: sender.id,
           username: sender.username,
+          displayName: sender.displayName,
           firstName: canViewRealNames || sender.id === userId ? sender.firstName : null,
           profileImageUrl: sender.profileImageUrl,
           usernameColor: sender.usernameColor,
@@ -2373,7 +2403,7 @@ export class DatabaseStorage implements IStorage {
       id: row.message.id,
       content: row.message.content,
       senderId: row.message.senderId,
-      senderName: row.nickname || row.sender.username || "Member",
+      senderName: row.nickname || row.sender.displayName || row.sender.username || "Member",
     };
     return { ...message, reply };
   }
@@ -2400,6 +2430,7 @@ export class DatabaseStorage implements IStorage {
       sender: {
         id: sender.id,
         username: sender.username,
+        displayName: sender.displayName,
         firstName: sender.firstName,
         profileImageUrl: sender.profileImageUrl,
         usernameColor: sender.usernameColor,
@@ -2419,6 +2450,7 @@ export class DatabaseStorage implements IStorage {
         emoji: dmMessageReactions.emoji,
         userId: dmMessageReactions.userId,
         username: users.username,
+        displayName: users.displayName,
       })
       .from(dmMessageReactions)
       .innerJoin(users, eq(users.id, dmMessageReactions.userId))
@@ -2429,7 +2461,7 @@ export class DatabaseStorage implements IStorage {
       current.push({
         emoji: row.emoji,
         userId: row.userId,
-        name: row.username || "Member",
+        name: row.displayName || row.username || "Member",
       });
       grouped.set(row.messageId, current);
     }

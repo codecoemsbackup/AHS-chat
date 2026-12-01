@@ -28,6 +28,7 @@ import type { FavoriteGif } from "@shared/schema";
 export interface MentionMember {
   id: string;
   username?: string | null;
+  displayName?: string | null;
   firstName?: string | null;
 }
 
@@ -139,9 +140,9 @@ export default function MessageInput({
   const mentionSuggestions = useMemo(() => {
     if (!activeMention) return [];
     return mentionableMembers
-      .filter((member) => member.id && (member.username || member.firstName))
+      .filter((member) => member.id && (member.displayName || member.username || member.firstName))
       .filter((member) => {
-        const label = member.username || member.firstName || "";
+        const label = member.displayName || member.username || member.firstName || "";
         return label.toLowerCase().startsWith(activeMention.query);
       })
       .slice(0, 6);
@@ -447,7 +448,7 @@ export default function MessageInput({
                     return nextMessage.toLowerCase().includes("@everyone");
                   }
                   const member = mentionableMembers.find((item) => item.id === id);
-                  const label = member?.username || member?.firstName;
+                  const label = member?.displayName || member?.username || member?.firstName;
                   return label ? nextMessage.toLowerCase().includes(`@${label.toLowerCase()}`) : false;
                 }),
               );
@@ -599,7 +600,7 @@ export default function MessageInput({
             </p>
           )}
           {mentionSuggestions.map((member) => {
-            const label = member.username || member.firstName || "Member";
+            const label = member.displayName || member.username || member.firstName || "Member";
             return (
               <button
                 key={member.id}

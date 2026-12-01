@@ -1,6 +1,14 @@
 export const releases = [
   {
     date: "November 30, 2026",
+    title: "Personal display names",
+    features: [
+      "Set a public display name up to 40 characters from Appearance settings; leave it blank to show your username.",
+      "Display names appear in member lists, channel messages, direct messages, group chats, mentions, and poll voter lists. Your private friend nickname remains visible only to you.",
+    ],
+  },
+  {
+    date: "November 30, 2026",
     title: "Separate audit database",
     features: [
       "Staff audit logs use the separate PostgreSQL database configured by AUDIT_DATABASE_URL and remain available across Render deploys.",

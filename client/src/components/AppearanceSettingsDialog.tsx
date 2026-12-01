@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import type { User } from "@shared/schema";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { queryClient } from "@/lib/queryClient";
@@ -35,6 +36,8 @@ export default function AppearanceSettingsDialog({
   const [themeColor, setThemeColor] = useState(user.themeColor || "#7c3aed");
   const [usernameColor, setUsernameColor] = useState(user.usernameColor || "#ffffff");
   const [saving, setSaving] = useState(false);
+  const [displayName, setDisplayName] = useState(user.displayName || "");
+  const [savingDisplayName, setSavingDisplayName] = useState(false);
   const [savingBackground, setSavingBackground] = useState(false);
   const [hasBackground, setHasBackground] = useState(false);
   const [deltaruneOpen, setDeltaruneOpen] = useState(false);
@@ -45,6 +48,7 @@ export default function AppearanceSettingsDialog({
     if (open) {
       setThemeColor(user.themeColor || "#7c3aed");
       setUsernameColor(user.usernameColor || "#ffffff");
+      setDisplayName(user.displayName || "");
       let active = true;
       void hasLocalBackground().then((exists) => {
         if (active) setHasBackground(exists);
@@ -60,7 +64,33 @@ export default function AppearanceSettingsDialog({
       };
     }
     setDeltaruneOpen(false);
-  }, [open, user.themeColor, user.usernameColor, toast]);
+  }, [open, user.themeColor, user.usernameColor, user.displayName, toast]);
+
+  const saveDisplayName = async () => {
+    setSavingDisplayName(true);
+    try {
+      const response = await apiRequest("/api/profile/display-name", "PATCH", {
+        displayName,
+      });
+      const updatedUser: User = await response.json();
+      queryClient.setQueryData(["/api/auth/user"], updatedUser);
+      setDisplayName(updatedUser.displayName || "");
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["/api/server"] }),
+        queryClient.invalidateQueries({ queryKey: ["/api/dms"] }),
+        queryClient.invalidateQueries({ queryKey: ["/api/group-chats"] }),
+      ]);
+      toast({ title: "Display name saved" });
+    } catch (error: any) {
+      toast({
+        title: "Couldn't save display name",
+        description: error.message || "Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setSavingDisplayName(false);
+    }
+  };
 
   const changeBackground = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -153,6 +183,30 @@ export default function AppearanceSettingsDialog({
             Choose app colors and a website background that stays on this device.
           </DialogDescription>
         </DialogHeader>
+        <div className="space-y-2 rounded-lg border p-3">
+          <label htmlFor="profile-display-name" className="text-sm font-medium">Display name</label>
+          <p className="text-xs text-muted-foreground">
+            Shown instead of your username. Leave blank to use your username.
+          </p>
+          <div className="flex gap-2">
+            <Input
+              id="profile-display-name"
+              value={displayName}
+              onChange={(event) => setDisplayName(event.target.value)}
+              maxLength={40}
+              placeholder={user.username || "Display name"}
+              disabled={savingDisplayName}
+            />
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => void saveDisplayName()}
+              disabled={savingDisplayName || displayName.trim() === (user.displayName || "")}
+            >
+              {savingDisplayName ? "Saving..." : "Save"}
+            </Button>
+          </div>
+        </div>
         <label className="flex items-center justify-between gap-4 rounded-lg border p-3">
           <span>
             <span className="block text-sm font-medium">Theme color</span>

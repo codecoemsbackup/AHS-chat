@@ -110,6 +110,7 @@ function createTitanBotConversation(userId: string): DmConversationWithPeer {
     peer: {
       id: TITAN_BOT_ID,
       username: TITAN_BOT_ID,
+      displayName: null,
       firstName: "Titan Bot",
       profileImageUrl: "/titan-bot.svg",
       status: "online",
@@ -1292,7 +1293,7 @@ export default function ChatPage() {
     () =>
       visibleMembers.filter(
         (member) =>
-          (member.username || member.firstName || "")
+          (member.displayName || member.username || member.firstName || "")
             .toLowerCase()
             .includes(memberSearch.toLowerCase()),
       ),
@@ -1306,12 +1307,13 @@ export default function ChatPage() {
   const selectedGroupChat = groupChats.find((groupChat) => groupChat.id === selectedGroupChatId);
   const typingNames = members
     .filter((member) => typingUsers.has(member.id))
-    .map((member) => member.username || member.firstName || "Someone");
+    .map((member) => member.displayName || member.username || member.firstName || "Someone");
   const mentionableMembers: MentionMember[] = members
     .filter((member) => !member.isBanned)
     .map((member) => ({
       id: member.id,
       username: member.username,
+      displayName: member.displayName,
       firstName: member.firstName,
     }));
   const visibleMessages = messages
@@ -1337,6 +1339,7 @@ export default function ChatPage() {
       : conversation.id === TITAN_BOT_ID
       ? "Titan Bot"
       : conversation.peer.nickname ||
+      conversation.peer.displayName ||
       conversation.peer.username ||
       conversation.peer.firstName ||
       "Member";
@@ -1792,6 +1795,7 @@ export default function ChatPage() {
                 const friendId = conversation.peer.id;
                 const selected = groupChatMemberIds.includes(friendId);
                 const friendName = conversation.peer.nickname ||
+                  conversation.peer.displayName ||
                   conversation.peer.username ||
                   "Member";
                 return (
@@ -1874,7 +1878,7 @@ export default function ChatPage() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle className="flex items-center gap-1">
-              {selectedMember?.username || "Member profile"}
+              {selectedMember?.displayName || selectedMember?.username || "Member profile"}
               <CodeCoemsCrown username={selectedMember?.username} />
             </DialogTitle>
             <DialogDescription>
@@ -1988,7 +1992,7 @@ export default function ChatPage() {
                 aria-label="Change profile picture"
               >
                 <UserAvatar
-                  name={user.username || user.firstName || "User"}
+                  name={user.displayName || user.username || user.firstName || "User"}
                   avatarUrl={user.profileImageUrl || undefined}
                   size="md"
                   showOnlineStatus
@@ -2004,7 +2008,7 @@ export default function ChatPage() {
                   className="flex items-center gap-1 truncate text-sm font-semibold"
                   style={{ color: user.usernameColor }}
                 >
-                  <span className="truncate">{user.username || user.firstName || "User"}</span>
+                  <span className="truncate">{user.displayName || user.username || user.firstName || "User"}</span>
                   <CodeCoemsCrown username={user.username} />
                 </p>
                 <button
@@ -2451,7 +2455,7 @@ export default function ChatPage() {
                         !!messageDate &&
                         (!previousDate || messageDate.toDateString() !== previousDate.toDateString());
                       const sender = members.find((member) => member.id === message.senderId);
-                      const senderName = sender?.username || sender?.firstName || "Member";
+                      const senderName = sender?.displayName || sender?.username || sender?.firstName || "Member";
                       const attachment =
                         message.attachmentUrl &&
                         message.attachmentName &&
@@ -2531,7 +2535,7 @@ export default function ChatPage() {
                           mentionNames={message.mentionUserIds
                             .map((mentionId) => {
                               const mentionedMember = members.find((member) => member.id === mentionId);
-                              return mentionedMember?.username || mentionedMember?.firstName || "";
+                              return mentionedMember?.displayName || mentionedMember?.username || mentionedMember?.firstName || "";
                             })
                             .filter(Boolean)}
                           reply={message.reply}
@@ -2659,10 +2663,10 @@ export default function ChatPage() {
                       setSelectedMember(member);
                       setMobileMembersOpen(false);
                     }}
-                    aria-label={`View ${member.username || "member"} profile`}
+                    aria-label={`View ${member.displayName || member.username || "member"} profile`}
                   >
                     <UserAvatar
-                      name={member.username || "Member"}
+                      name={member.displayName || member.username || "Member"}
                       avatarUrl={member.profileImageUrl || undefined}
                       size="sm"
                       showOnlineStatus
@@ -2672,7 +2676,7 @@ export default function ChatPage() {
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm" style={{ color: member.usernameColor }}>
                           <span className="inline-flex max-w-full items-center gap-1">
-                            <span className="truncate">{member.username || "Member"}</span>
+                            <span className="truncate">{member.displayName || member.username || "Member"}</span>
                             <CodeCoemsCrown username={member.username} />
                           </span>
                       </span>
@@ -2720,7 +2724,7 @@ export default function ChatPage() {
                       size="icon"
                       className="h-8 w-8 shrink-0"
                       onClick={() => void openDirectMessage(member)}
-                      aria-label={`Message ${member.username || member.firstName || "member"} privately`}
+                      aria-label={`Message ${member.displayName || member.username || member.firstName || "member"} privately`}
                       title="Send a private message"
                     >
                       <MessageSquare className="h-4 w-4" />

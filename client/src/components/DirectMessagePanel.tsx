@@ -59,6 +59,7 @@ export default function DirectMessagePanel({
   const peerName = isSelfConversation
     ? "Your notes"
     : conversation.peer.nickname ||
+      conversation.peer.displayName ||
       conversation.peer.username ||
       conversation.peer.firstName ||
       "Member";
@@ -352,7 +353,7 @@ export default function DirectMessagePanel({
                           })
                         : "Now"}
                       isSent={message.senderId === currentUserId}
-                      senderName={message.sender.nickname || message.sender.username || message.sender.firstName || "Member"}
+                      senderName={message.sender.nickname || message.sender.displayName || message.sender.username || message.sender.firstName || "Member"}
                       senderColor={message.sender.usernameColor}
                       avatarUrl={message.sender.profileImageUrl}
                       reply={message.reply}
@@ -363,7 +364,7 @@ export default function DirectMessagePanel({
                           content: message.content,
                           senderId: message.senderId,
                           senderName:
-                            message.sender.nickname || message.sender.username || message.sender.firstName || "Member",
+                            message.sender.nickname || message.sender.displayName || message.sender.username || message.sender.firstName || "Member",
                         })
                       }
                       attachment={

@@ -21,6 +21,7 @@ export type ArchivedPollVote = {
   userId: string;
   optionIndex: number;
   username: string | null;
+  displayName?: string | null;
   firstName: string | null;
 };
 
