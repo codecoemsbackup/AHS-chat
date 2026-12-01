@@ -10,8 +10,11 @@ import {
   hashPassword,
   verifyPassword,
   isGoogleAuthConfigured,
+  createBrowserWispToken,
+  verifyBrowserWispToken,
 } from "./auth";
 import type { Profile as GoogleProfile } from "passport-google-oauth20";
+import { server as wisp, logging as wispLogging } from "@mercuryworkshop/wisp-js/server";
 import {
   insertServerMessageSchema,
   insertDmMessageSchema,
@@ -72,6 +75,8 @@ import { consumeAuthHandoff, createAuthHandoff } from "./authHandoff";
 const SERVER_ROOM = "server:main";
 const STAFF_ROOM = "server:main:staff";
 const connectedUsers = new Map<string, string>();
+const MAX_BROWSER_WISP_CONNECTIONS_PER_USER = 3;
+const browserWispConnectionsByUserId = new Map<string, number>();
 
 function isStaffChannel(channelName: string) {
   return channelName.trim().toLowerCase() === "staff";
@@ -178,6 +183,27 @@ function isAllowedFavoriteGifUrl(value: string) {
 
 export async function registerRoutes(app: Express): Promise<Server> {
   await setupAuth(app);
+  wisp.options.allow_direct_ip = false;
+  wisp.options.allow_private_ips = false;
+  wisp.options.allow_loopback_ips = false;
+  wisp.options.allow_udp_streams = false;
+  wisp.options.allow_tcp_streams = true;
+  wisp.options.port_whitelist = [80, 443];
+  wisp.options.stream_limit_per_host = 16;
+  wisp.options.stream_limit_total = 64;
+  wispLogging.set_level(wispLogging.ERROR);
+
+  app.get("/api/browser/wisp-token", isAuthenticated, async (req: any, res: Response) => {
+    try {
+      res.set("Cache-Control", "no-store");
+      const actor = await activeUser(req, res, false);
+      if (!actor) return;
+      res.json({ token: createBrowserWispToken(actor.id) });
+    } catch (error) {
+      sendError(res, error, "Failed to authorize browser connection", 500);
+    }
+  });
+
   app.get("/api/auth/google/status", (_req, res) => {
     res.set("Cache-Control", "no-store");
     res.json({ enabled: isGoogleAuthConfigured() });
@@ -2273,6 +2299,60 @@ export async function registerRoutes(app: Express): Promise<Server> {
   );
 
   const httpServer = createServer(app);
+  httpServer.on("upgrade", (req, socket, head) => {
+    const requestUrl = new URL(req.url || "/", "http://localhost");
+    const wispPathMatch = /^\/wisp\/([A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)\/$/.exec(
+      requestUrl.pathname,
+    );
+    if (!wispPathMatch) return;
+
+    void (async () => {
+      const origin = req.headers.origin;
+      const requestHost = req.headers.host;
+      const userId = verifyBrowserWispToken(wispPathMatch[1]);
+      let sameOrigin = false;
+      try {
+        sameOrigin = Boolean(
+          origin &&
+          requestHost &&
+          new URL(origin).host.toLowerCase() === requestHost.toLowerCase(),
+        );
+      } catch {
+        sameOrigin = false;
+      }
+
+      if (!sameOrigin || !userId) {
+        socket.end("HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n");
+        return;
+      }
+
+      const user = await storage.getUser(userId);
+      if (!user || await storage.isUserBanned(userId)) {
+        socket.end("HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n");
+        return;
+      }
+      const activeConnections = browserWispConnectionsByUserId.get(userId) || 0;
+      if (activeConnections >= MAX_BROWSER_WISP_CONNECTIONS_PER_USER) {
+        socket.end("HTTP/1.1 429 Too Many Requests\r\nConnection: close\r\nContent-Length: 0\r\n\r\n");
+        return;
+      }
+      browserWispConnectionsByUserId.set(userId, activeConnections + 1);
+      socket.once("close", () => {
+        const remainingConnections = (browserWispConnectionsByUserId.get(userId) || 1) - 1;
+        if (remainingConnections > 0) {
+          browserWispConnectionsByUserId.set(userId, remainingConnections);
+        } else {
+          browserWispConnectionsByUserId.delete(userId);
+        }
+      });
+      wisp.routeRequest(req, socket, head);
+    })().catch((error: unknown) => {
+      console.error("Wisp connection authorization failed", error);
+      if (!socket.destroyed) {
+        socket.end("HTTP/1.1 500 Internal Server Error\r\nConnection: close\r\nContent-Length: 0\r\n\r\n");
+      }
+    });
+  });
   const io = new SocketServer(httpServer, {
     cors: { origin: "*", methods: ["GET", "POST", "PATCH", "DELETE"] },
   });

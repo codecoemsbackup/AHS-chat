@@ -1,10 +1,10 @@
 export const releases = [
   {
     date: "December 1, 2026",
-    title: "Scramjet browser panel",
+    title: "Self-hosted Scramjet browser",
     features: [
-      "Open Scramjet from the chat sidebar beside Appearance and use its browser to visit websites.",
-      "Scramjet runs as an external service embedded in a panel; its proxy service is provided by Scramjet.",
+      "Open the custom Scramjet browser from the chat sidebar beside Appearance, search the web, or enter a URL.",
+      "Scramjet and its libcurl transport run on AHS Chat's server over Wisp; connections require a signed-in account.",
     ],
   },
   {

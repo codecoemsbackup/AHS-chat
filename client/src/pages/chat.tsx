@@ -75,6 +75,7 @@ import GroupChatPanel from "@/components/GroupChatPanel";
 import RealNameSetup from "@/components/RealNameSetup";
 import EmailSetup from "@/components/EmailSetup";
 import AppearanceSettingsDialog from "@/components/AppearanceSettingsDialog";
+import ScramjetBrowserPanel from "@/components/ScramjetBrowserPanel";
 import { applyUserThemeColor } from "@/lib/userAppearance";
 import { applyReactionEvent } from "@/lib/messageReactions";
 import { useLocation } from "wouter";
@@ -1713,17 +1714,10 @@ export default function ChatPage() {
           <DialogHeader className="border-b px-4 py-3 pr-12">
             <DialogTitle>Scramjet browser</DialogTitle>
             <DialogDescription>
-              Scramjet is an external service. Use its browser to navigate to websites.
+              Browse with the AHS Chat-hosted Scramjet proxy. Only signed-in members can connect.
             </DialogDescription>
           </DialogHeader>
-          <iframe
-            src="https://scramjet.mercurywork.shop/"
-            title="Scramjet browser"
-            className="min-h-0 w-full flex-1 border-0 bg-background"
-            allow="autoplay; fullscreen; picture-in-picture; encrypted-media"
-            allowFullScreen
-            referrerPolicy="no-referrer"
-          />
+          <ScramjetBrowserPanel open={scramjetOpen} />
         </DialogContent>
       </Dialog>
       <PollCreateDialog
