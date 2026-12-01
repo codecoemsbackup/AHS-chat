@@ -28,6 +28,8 @@ Titan Bot is available in every signed-in user's DMs. It uses Groq's chat comple
 
 New accounts must provide a real first and last name and a PISD email ending in `.number@mypisd.net` or `@pisd.edu`. Signed-in users without an email are prompted to add one before using the server. Real names and email addresses are visible only to the account holder and owner-role accounts; users missing a name must complete the setup step before using the server. Member rows show display names when set (otherwise usernames) and online status; clicking a member opens their profile details where permitted.
 
+The login page supports Google sign-in for existing accounts when configured. In Google Cloud, create a Web application OAuth client and add `https://ahs-chat.onrender.com/api/auth/google/callback` as an authorized redirect URI. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in the web service environment; optionally set `GOOGLE_CALLBACK_URL` when using a different deployment host. Google sign-in requires a verified PISD email that already belongs to an AHS Chat account; it does not create or automatically link accounts.
+
 Usernames accept 3-20 Unicode letters or numbers from any language, plus underscores.
 
 Messages, including private messages and polls, support emoji reactions. Each person can add up to 10 distinct emoji reactions to a message and remove them by selecting them again.

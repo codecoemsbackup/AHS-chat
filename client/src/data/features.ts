@@ -1,6 +1,14 @@
 export const releases = [
   {
     date: "December 1, 2026",
+    title: "Google sign-in",
+    features: [
+      "Sign in to an existing AHS Chat account with its verified PISD Google email.",
+      "Google sign-in does not create accounts or link accounts by unverified or non-school email addresses.",
+    ],
+  },
+  {
+    date: "December 1, 2026",
     title: "Image preview zoom",
     features: [
       "Click a displayed image to open a larger preview, then scroll to zoom in or out toward the pointer.",

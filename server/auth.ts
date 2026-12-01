@@ -5,9 +5,17 @@ import connectPg from "connect-pg-simple";
 import { randomBytes, scrypt as scryptCallback, timingSafeEqual } from "crypto";
 import { promisify } from "util";
 import type { User } from "@shared/schema";
+import { Strategy as GoogleStrategy } from "passport-google-oauth20";
 
 const scrypt = promisify(scryptCallback);
 const SESSION_TTL_SECONDS = 7 * 24 * 60 * 60;
+
+export function isGoogleAuthConfigured() {
+  return Boolean(
+    process.env.GOOGLE_CLIENT_ID?.trim() &&
+    process.env.GOOGLE_CLIENT_SECRET?.trim(),
+  );
+}
 
 export function getSession() {
   const sessionTtl = 7 * 24 * 60 * 60 * 1000; // 1 week
@@ -63,6 +71,22 @@ export async function setupAuth(app: Express) {
 
   passport.serializeUser((user: Express.User, cb) => cb(null, user));
   passport.deserializeUser((user: Express.User, cb) => cb(null, user));
+
+  if (isGoogleAuthConfigured()) {
+    passport.use(
+      new GoogleStrategy(
+        {
+          clientID: process.env.GOOGLE_CLIENT_ID!.trim(),
+          clientSecret: process.env.GOOGLE_CLIENT_SECRET!.trim(),
+          callbackURL:
+            process.env.GOOGLE_CALLBACK_URL?.trim() ||
+            "https://ahs-chat.onrender.com/api/auth/google/callback",
+          state: true,
+        },
+        (_accessToken, _refreshToken, profile, done) => done(null, profile),
+      ),
+    );
+  }
 
   app.get("/api/logout", (req, res, next) => {
     req.logout((error) => {

@@ -9,7 +9,9 @@ import {
   createLocalSessionUser,
   hashPassword,
   verifyPassword,
+  isGoogleAuthConfigured,
 } from "./auth";
+import type { Profile as GoogleProfile } from "passport-google-oauth20";
 import {
   insertServerMessageSchema,
   insertDmMessageSchema,
@@ -176,6 +178,61 @@ function isAllowedFavoriteGifUrl(value: string) {
 
 export async function registerRoutes(app: Express): Promise<Server> {
   await setupAuth(app);
+  app.get("/api/auth/google/status", (_req, res) => {
+    res.set("Cache-Control", "no-store");
+    res.json({ enabled: isGoogleAuthConfigured() });
+  });
+
+  app.get("/api/auth/google", (req, res, next) => {
+    if (!isGoogleAuthConfigured()) {
+      return res.redirect("/login?error=google_not_configured");
+    }
+    passport.authenticate("google", {
+      scope: ["email", "profile"],
+    })(req, res, next);
+  });
+
+  app.get("/api/auth/google/callback", (req: any, res, next) => {
+    passport.authenticate(
+      "google",
+      { session: false },
+      async (error: Error | null, authenticatedUser?: Express.User | false) => {
+        if (error || !authenticatedUser) {
+          if (error) console.error("Google sign-in failed", error);
+          return res.redirect("/login?error=google_failed");
+        }
+
+        try {
+          const profile = authenticatedUser as GoogleProfile;
+          const email = profile.emails?.find((item) => item.verified)?.value?.trim().toLowerCase();
+          if (
+            !email ||
+            !/^(?:[^@.]+(?:\.[^@.]+)*\.\d+@mypisd\.net|[^@]+@pisd\.edu)$/i.test(email)
+          ) {
+            return res.redirect("/login?error=google_school_email_required");
+          }
+
+          const user = await storage.getUserByEmail(email);
+          if (!user) return res.redirect("/login?error=google_account_not_found");
+          if (await storage.isUserBanned(user.id)) {
+            return res.redirect("/login?error=google_account_banned");
+          }
+
+          req.login(createLocalSessionUser(user), (loginError: Error | null) => {
+            if (loginError) {
+              console.error("Failed to create Google sign-in session", loginError);
+              return res.redirect("/login?error=google_failed");
+            }
+            res.redirect("/");
+          });
+        } catch (callbackError) {
+          console.error("Failed to complete Google sign-in", callbackError);
+          res.redirect("/login?error=google_failed");
+        }
+      },
+    )(req, res, next);
+  });
+
   app.get("/api/rules", async (_req, res: Response) => {
     try {
       res.set("Cache-Control", "no-store");
