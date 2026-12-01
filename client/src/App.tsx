@@ -18,6 +18,7 @@ import {
 import { useAuth } from "@/hooks/useAuth";
 import LandingPage from "@/pages/landing";
 import ChatPage from "@/pages/chat";
+import ScramjetBrowserPage from "@/pages/scramjet-browser";
 import LoginPage from "@/pages/login";
 import SignupPage from "@/pages/signup";
 import FeaturesPage from "@/pages/features";
@@ -81,6 +82,7 @@ function Router() {
     <Switch>
       {isAuthenticated ? (
         <>
+          <Route path="/browser" component={ScramjetBrowserPage} />
           <Route path="/" component={ChatPage} />
           <Route path="/server/:channel" component={ChatPage} />
           <Route path="/dms/:user" component={ChatPage} />

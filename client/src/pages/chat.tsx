@@ -21,6 +21,7 @@ import {
   Bell,
   BellOff,
   Globe2,
+  ExternalLink,
   X,
   Check,
   UserPlus,
@@ -76,6 +77,7 @@ import RealNameSetup from "@/components/RealNameSetup";
 import EmailSetup from "@/components/EmailSetup";
 import AppearanceSettingsDialog from "@/components/AppearanceSettingsDialog";
 import ScramjetBrowserPanel from "@/components/ScramjetBrowserPanel";
+import ScramjetBrowserPage from "@/pages/scramjet-browser";
 import { applyUserThemeColor } from "@/lib/userAppearance";
 import { applyReactionEvent } from "@/lib/messageReactions";
 import { useLocation } from "wouter";
@@ -1710,9 +1712,22 @@ export default function ChatPage() {
         user={user}
       />
       <Dialog open={scramjetOpen} onOpenChange={setScramjetOpen}>
-        <DialogContent className="flex h-[calc(100dvh-2rem)] max-h-none w-[calc(100vw-2rem)] max-w-7xl flex-col gap-0 overflow-hidden p-0">
-          <DialogHeader className="border-b px-4 py-3 pr-12">
-            <DialogTitle>Scramjet browser</DialogTitle>
+        <DialogContent className="flex h-[calc(100dvh-1rem)] max-h-none w-[calc(100vw-1rem)] max-w-none flex-col gap-0 overflow-hidden p-0">
+          <DialogHeader className="border-b px-4 py-3 pr-16">
+            <div className="flex items-center justify-between gap-4">
+              <DialogTitle>Scramjet browser</DialogTitle>
+              <Button variant="ghost" size="icon" asChild>
+                <a
+                  href="/browser"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Open Scramjet browser in a new tab"
+                  title="Open in new tab"
+                >
+                  <ExternalLink className="h-4 w-4" />
+                </a>
+              </Button>
+            </div>
             <DialogDescription>
               Browse with the AHS Chat-hosted Scramjet proxy. Only signed-in members can connect.
             </DialogDescription>
