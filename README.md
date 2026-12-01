@@ -10,7 +10,7 @@ Accepted friends can be given a private nickname that only the person who set it
 
 Use **Your notes** in the chat sidebar to open a private direct-message conversation with yourself for notes and reminders.
 
-Open the Anura browser panel from the chat sidebar, beside Appearance, to use Anura and navigate to `youtube.com`. Anura is an external service; its browser and Wisp networking are provided by Anura.
+Open the Scramjet browser panel from the chat sidebar, beside Appearance, to browse using Scramjet. Scramjet is an external service; its proxy service is provided by Scramjet and is subject to that service's availability and policies.
 
 Chat attachments support any file type up to 8 MB. GIF, JPG, PNG, and WEBP attachments keep their existing inline previews; other types appear as downloadable files. Click a displayed image to open a larger preview, scroll over it to zoom toward the pointer, and use the preview's download button to save it.
 

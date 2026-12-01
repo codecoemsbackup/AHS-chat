@@ -216,7 +216,7 @@ export default function ChatPage() {
   const [selectedMember, setSelectedMember] = useState<ServerMember | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [appearanceOpen, setAppearanceOpen] = useState(false);
-  const [anuraOpen, setAnuraOpen] = useState(false);
+  const [scramjetOpen, setScramjetOpen] = useState(false);
   const [groupChatCreateOpen, setGroupChatCreateOpen] = useState(false);
   const [groupChatName, setGroupChatName] = useState("");
   const [groupChatMemberIds, setGroupChatMemberIds] = useState<string[]>([]);
@@ -1708,17 +1708,17 @@ export default function ChatPage() {
         onOpenChange={setAppearanceOpen}
         user={user}
       />
-      <Dialog open={anuraOpen} onOpenChange={setAnuraOpen}>
+      <Dialog open={scramjetOpen} onOpenChange={setScramjetOpen}>
         <DialogContent className="flex h-[calc(100dvh-2rem)] max-h-none w-[calc(100vw-2rem)] max-w-7xl flex-col gap-0 overflow-hidden p-0">
           <DialogHeader className="border-b px-4 py-3 pr-12">
-            <DialogTitle>Anura browser</DialogTitle>
+            <DialogTitle>Scramjet browser</DialogTitle>
             <DialogDescription>
-              Anura is an external service. Open its browser and navigate to youtube.com.
+              Scramjet is an external service. Use its browser to navigate to websites.
             </DialogDescription>
           </DialogHeader>
           <iframe
-            src="https://anura.pro/"
-            title="Anura browser"
+            src="https://scramjet.mercurywork.shop/"
+            title="Scramjet browser"
             className="min-h-0 w-full flex-1 border-0 bg-background"
             allow="autoplay; fullscreen; picture-in-picture; encrypted-media"
             allowFullScreen
@@ -1994,10 +1994,10 @@ export default function ChatPage() {
             <Button
               variant="ghost"
               size="icon"
-              onClick={() => setAnuraOpen(true)}
-              aria-label="Open Anura browser"
-              title="Anura browser"
-              data-testid="button-anura-browser"
+              onClick={() => setScramjetOpen(true)}
+              aria-label="Open Scramjet browser"
+              title="Scramjet browser"
+              data-testid="button-scramjet-browser"
             >
               <Globe2 className="h-4 w-4" />
             </Button>

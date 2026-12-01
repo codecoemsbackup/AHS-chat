@@ -1,10 +1,10 @@
 export const releases = [
   {
     date: "December 1, 2026",
-    title: "Anura browser panel",
+    title: "Scramjet browser panel",
     features: [
-      "Open Anura from the chat sidebar beside Appearance and use its browser to navigate to youtube.com.",
-      "Anura runs as an external service embedded in a panel; its browsing and Wisp connection are provided by Anura.",
+      "Open Scramjet from the chat sidebar beside Appearance and use its browser to visit websites.",
+      "Scramjet runs as an external service embedded in a panel; its proxy service is provided by Scramjet.",
     ],
   },
   {
