@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   ArrowRight,
   LoaderCircle,
+  Music2,
   RotateCw,
   Search,
 } from "lucide-react";
@@ -143,13 +144,17 @@ export default function ScramjetBrowserPanel({ open }: ScramjetBrowserPanelProps
     };
   }, [open]);
 
+  const navigateTo = (url: string) => {
+    setAddress(url);
+    setError("");
+    frameRef.current?.go(url);
+  };
+
   const navigate = (event: FormEvent) => {
     event.preventDefault();
     try {
       const url = normalizeAddress(address);
-      setAddress(url);
-      setError("");
-      frameRef.current?.go(url);
+      navigateTo(url);
     } catch (navigationError) {
       setError(navigationError instanceof Error ? navigationError.message : "Invalid address");
     }
@@ -201,6 +206,18 @@ export default function ScramjetBrowserPanel({ open }: ScramjetBrowserPanelProps
         />
         <Button type="submit" size="icon" aria-label="Go to address" disabled={!ready}>
           <Search className="h-4 w-4" />
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          aria-label="Open Spotify in the Scramjet browser"
+          title="Open Spotify"
+          disabled={!ready}
+          onClick={() => navigateTo("https://open.spotify.com/")}
+        >
+          <Music2 className="h-4 w-4" />
+          <span className="hidden sm:inline">Spotify</span>
         </Button>
       </form>
       {error ? (
