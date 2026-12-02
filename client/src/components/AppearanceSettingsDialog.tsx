@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { queryClient } from "@/lib/queryClient";
-import { ImagePlus, Trash2, X } from "lucide-react";
+import { ImagePlus, Play, Trash2, X } from "lucide-react";
 import {
   clearLocalBackground,
   hasLocalBackground,
@@ -41,8 +41,13 @@ export default function AppearanceSettingsDialog({
   const [savingBackground, setSavingBackground] = useState(false);
   const [hasBackground, setHasBackground] = useState(false);
   const [deltaruneOpen, setDeltaruneOpen] = useState(false);
+  const [youtubeOpen, setYoutubeOpen] = useState(false);
+  const [youtubeAddress, setYoutubeAddress] = useState("");
+  const [youtubeVideoId, setYoutubeVideoId] = useState("");
+  const [youtubeError, setYoutubeError] = useState("");
   const backgroundInputRef = useRef<HTMLInputElement>(null);
   const typedKeysRef = useRef({ value: "", lastKeyAt: 0 });
+  const canOpenYoutube = user.isOwner && user.username?.toLowerCase() === "codecoems";
 
   useEffect(() => {
     if (open) {
@@ -64,7 +69,44 @@ export default function AppearanceSettingsDialog({
       };
     }
     setDeltaruneOpen(false);
+    setYoutubeOpen(false);
   }, [open, user.themeColor, user.usernameColor, user.displayName, toast]);
+
+  const openYoutubeVideo = (event: React.FormEvent) => {
+    event.preventDefault();
+    const value = youtubeAddress.trim();
+    let videoId = value;
+
+    if (value.includes("://") || value.includes(".")) {
+      try {
+        const url = new URL(value.includes("://") ? value : `https://${value}`);
+        const host = url.hostname.toLowerCase();
+        if (
+          !["youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be"].includes(host) ||
+          url.protocol !== "https:"
+        ) {
+          throw new Error();
+        }
+        videoId = host === "youtu.be"
+          ? url.pathname.split("/").filter(Boolean)[0] || ""
+          : url.searchParams.get("v") ||
+            url.pathname.match(/^\/(?:embed|shorts|live)\/([^/]+)/)?.[1] ||
+            "";
+      } catch {
+        setYoutubeError("Enter a YouTube video URL or 11-character video ID.");
+        setYoutubeVideoId("");
+        return;
+      }
+    }
+
+    if (!/^[\w-]{11}$/.test(videoId)) {
+      setYoutubeError("Enter a YouTube video URL or 11-character video ID.");
+      setYoutubeVideoId("");
+      return;
+    }
+    setYoutubeError("");
+    setYoutubeVideoId(videoId);
+  };
 
   const saveDisplayName = async () => {
     setSavingDisplayName(true);
@@ -270,6 +312,20 @@ export default function AppearanceSettingsDialog({
             )}
           </div>
         </div>
+        {canOpenYoutube && (
+          <div className="flex items-center justify-between gap-4 rounded-lg border p-3">
+            <div>
+              <p className="text-sm font-medium">YouTube</p>
+              <p className="text-xs text-muted-foreground">
+                Play a video using YouTube's official embedded player.
+              </p>
+            </div>
+            <Button type="button" variant="outline" onClick={() => setYoutubeOpen(true)}>
+              <Play className="mr-2 h-4 w-4" />
+              YouTube
+            </Button>
+          </div>
+        )}
         <DialogFooter>
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={saving || savingBackground}>
             Cancel
@@ -279,6 +335,53 @@ export default function AppearanceSettingsDialog({
           </Button>
         </DialogFooter>
       </DialogContent>
+      {canOpenYoutube && (
+        <Dialog
+          open={youtubeOpen}
+          onOpenChange={(nextOpen) => {
+            setYoutubeOpen(nextOpen);
+            if (!nextOpen) {
+              setYoutubeVideoId("");
+              setYoutubeError("");
+            }
+          }}
+        >
+          <DialogContent className="flex max-h-[95dvh] w-[calc(100vw-2rem)] max-w-5xl flex-col gap-4 overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle>YouTube</DialogTitle>
+              <DialogDescription>
+                Enter a YouTube video URL or ID to play it with YouTube's official embedded player.
+              </DialogDescription>
+            </DialogHeader>
+            <form className="flex flex-col gap-2 sm:flex-row" onSubmit={openYoutubeVideo}>
+              <Input
+                value={youtubeAddress}
+                onChange={(event) => setYoutubeAddress(event.target.value)}
+                placeholder="YouTube video URL or ID"
+                aria-label="YouTube video URL or ID"
+                autoComplete="url"
+              />
+              <Button type="submit" className="shrink-0">
+                Play video
+              </Button>
+            </form>
+            {youtubeError && (
+              <p role="alert" className="text-sm text-destructive">{youtubeError}</p>
+            )}
+            {youtubeVideoId && (
+              <iframe
+                key={youtubeVideoId}
+                src={`https://www.youtube.com/embed/${youtubeVideoId}?rel=0`}
+                title="YouTube video player"
+                className="aspect-video w-full rounded-md border-0 bg-black"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                referrerPolicy="strict-origin-when-cross-origin"
+                allowFullScreen
+              />
+            )}
+          </DialogContent>
+        </Dialog>
+      )}
       <Dialog open={deltaruneOpen} onOpenChange={setDeltaruneOpen}>
         <DialogContent className="flex h-[calc(100dvh-2rem)] max-h-none w-[calc(100vw-2rem)] max-w-6xl flex-col gap-0 overflow-hidden p-0">
           <DialogHeader className="flex-row items-center justify-between border-b px-4 py-2">

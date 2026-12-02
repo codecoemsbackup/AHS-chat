@@ -48,6 +48,8 @@ Users can personalize the app accent and their username display color independen
 
 Set a public display name of up to 40 characters from Appearance settings. Display names appear in member lists, channel messages, direct messages, group chats, mentions, and poll voter lists. Leave it blank to show your username; your private friend nickname remains visible only to you.
 
+CodeCoems can open YouTube from Appearance and play a video using YouTube's official embedded player by entering its URL or video ID.
+
 The site owner can reset a member's password from Server settings under Members. Password resets invalidate that member's active sessions.
 
 Owners can appoint or remove admins. Only CodeCoems can appoint or remove owners; admins cannot delegate admin access.

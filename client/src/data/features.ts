@@ -1,6 +1,13 @@
 export const releases = [
   {
     date: "December 2, 2026",
+    title: "Owner YouTube player",
+    features: [
+      "CodeCoems can open YouTube from Appearance and play a video by pasting its YouTube URL or 11-character video ID into YouTube's official embedded player.",
+    ],
+  },
+  {
+    date: "December 2, 2026",
     title: "Owner password resets",
     features: [
       "The site owner can reset a member's password from Server settings under Members; only the owner can access the action.",
