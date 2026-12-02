@@ -276,7 +276,13 @@ export default function ChatPage() {
   const [dmUnreadLoadedUserId, setDmUnreadLoadedUserId] = useState<string | null>(null);
   const openBrowserTab = (aboutBlank: boolean) => {
     try {
-      openScramjetTab(aboutBlank);
+      const tab = openScramjetTab(aboutBlank);
+      if (aboutBlank) {
+        tab.addEventListener("beforeunload", (event) => {
+          event.preventDefault();
+          event.returnValue = "";
+        });
+      }
     } catch (error) {
       console.error("Couldn't open the Scramjet browser tab", error);
       toast({
@@ -1751,7 +1757,14 @@ export default function ChatPage() {
         onOpenChange={setAppearanceOpen}
         user={user}
       />
-      <Dialog open={scramjetOpen} onOpenChange={setScramjetOpen}>
+      <Dialog
+        open={scramjetOpen}
+        onOpenChange={(open) => {
+          if (open || window.confirm("Close the Scramjet browser?")) {
+            setScramjetOpen(open);
+          }
+        }}
+      >
         <DialogContent className="flex h-[calc(100dvh-1rem)] max-h-none w-[calc(100vw-1rem)] max-w-none flex-col gap-0 overflow-hidden p-0">
           <DialogHeader className="border-b px-4 py-3 pr-16">
             <div className="flex items-center justify-between gap-4">
