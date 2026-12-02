@@ -48,6 +48,8 @@ Users can personalize the app accent and their username display color independen
 
 Set a public display name of up to 40 characters from Appearance settings. Display names appear in member lists, channel messages, direct messages, group chats, mentions, and poll voter lists. Leave it blank to show your username; your private friend nickname remains visible only to you.
 
+The site owner can reset a member's password from Server settings under Members. Password resets invalidate that member's active sessions.
+
 Owners can appoint or remove admins. Only CodeCoems can appoint or remove owners; admins cannot delegate admin access.
 
 The server creates the friend nickname and group-chat tables and indexes at startup if they are missing. The Render build may also run `npm run db:push`, which is limited to these tables to avoid Drizzle's interactive rename prompt for unrelated legacy tables in a non-interactive build. For a reviewed, full-schema sync from an interactive shell, use `npm run db:push:all`.

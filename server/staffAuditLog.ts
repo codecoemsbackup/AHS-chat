@@ -14,6 +14,7 @@ export type StaffAuditAction =
   | "admin_permission_changed"
   | "owner_permission_changed"
   | "member_renamed"
+  | "member_password_reset"
   | "member_banned"
   | "member_unbanned"
   | "poll_created"

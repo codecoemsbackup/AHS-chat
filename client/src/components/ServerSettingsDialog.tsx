@@ -10,6 +10,7 @@ import {
   ShieldCheck,
   ScrollText,
   Tags,
+  KeyRound,
   Trash2,
   UserRound,
   UserRoundX,
@@ -24,6 +25,7 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -62,6 +64,10 @@ export default function ServerSettingsDialog({
   const [editingDescription, setEditingDescription] = useState("");
   const [editingMember, setEditingMember] = useState<string | null>(null);
   const [memberName, setMemberName] = useState("");
+  const [passwordResetMember, setPasswordResetMember] = useState<ServerMember | null>(null);
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmNewPassword, setConfirmNewPassword] = useState("");
+  const [passwordResetting, setPasswordResetting] = useState(false);
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const canManageAdmins = actor.isOwner;
@@ -153,6 +159,43 @@ export default function ServerSettingsDialog({
         }),
       `${member.username || "Member"} is ${member.isOwner ? "no longer" : "now"} an owner.`,
     );
+  };
+
+  const resetMemberPassword = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!passwordResetMember || passwordResetting) return;
+    if (newPassword !== confirmNewPassword) {
+      toast({
+        title: "Passwords don't match",
+        description: "Enter the same new password in both fields.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setPasswordResetting(true);
+    try {
+      await apiRequest(
+        `/api/server/members/${passwordResetMember.id}/password`,
+        "PUT",
+        { password: newPassword },
+      );
+      toast({
+        title: "Password reset",
+        description: `${passwordResetMember.username || "Member"}'s password was changed and their active sessions were signed out.`,
+      });
+      setPasswordResetMember(null);
+      setNewPassword("");
+      setConfirmNewPassword("");
+    } catch (error) {
+      toast({
+        title: "Couldn't reset password",
+        description: error instanceof Error ? error.message : "Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setPasswordResetting(false);
+    }
   };
 
   const toggleBan = (member: ServerMember) => {
@@ -405,6 +448,21 @@ export default function ServerSettingsDialog({
                               <Shield className={`h-4 w-4 ${member.isAdmin ? "text-primary" : "text-muted-foreground"}`} />
                             </Button>
                           )}
+                          {canManageAdmins && (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              aria-label={`Reset password for ${member.username || "member"}`}
+                              title="Forgot password? Reset it"
+                              onClick={() => {
+                                setPasswordResetMember(member);
+                                setNewPassword("");
+                                setConfirmNewPassword("");
+                              }}
+                            >
+                              <KeyRound className="h-4 w-4 text-muted-foreground" />
+                            </Button>
+                          )}
                           <Button
                             variant="ghost"
                             size="icon"
@@ -429,6 +487,79 @@ export default function ServerSettingsDialog({
           ) : null}
         </ScrollArea>
       </DialogContent>
+      <Dialog
+        open={passwordResetMember !== null}
+        onOpenChange={(open) => {
+          if (!open && !passwordResetting) {
+            setPasswordResetMember(null);
+            setNewPassword("");
+            setConfirmNewPassword("");
+          }
+        }}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Reset member password</DialogTitle>
+            <DialogDescription>
+              Set a new password for {passwordResetMember?.username || "this member"}. They will need to sign in again on their devices.
+            </DialogDescription>
+          </DialogHeader>
+          <form className="space-y-4" onSubmit={(event) => void resetMemberPassword(event)}>
+            <div className="space-y-2">
+              <Label htmlFor="member-new-password">New password</Label>
+              <Input
+                id="member-new-password"
+                type="password"
+                autoComplete="new-password"
+                minLength={8}
+                maxLength={128}
+                required
+                value={newPassword}
+                onChange={(event) => setNewPassword(event.target.value)}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="member-confirm-password">Confirm new password</Label>
+              <Input
+                id="member-confirm-password"
+                type="password"
+                autoComplete="new-password"
+                minLength={8}
+                maxLength={128}
+                required
+                value={confirmNewPassword}
+                onChange={(event) => setConfirmNewPassword(event.target.value)}
+              />
+            </div>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={passwordResetting}
+                onClick={() => {
+                  setPasswordResetMember(null);
+                  setNewPassword("");
+                  setConfirmNewPassword("");
+                }}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                disabled={
+                  passwordResetting ||
+                  newPassword.length < 8 ||
+                  newPassword.length > 128 ||
+                  confirmNewPassword.length < 8 ||
+                  confirmNewPassword.length > 128
+                }
+              >
+                {passwordResetting ? "Resetting..." : "Set new password"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </Dialog>
   );
 }

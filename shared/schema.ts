@@ -672,6 +672,10 @@ export const updateOwnerSchema = z.object({
   isOwner: z.boolean(),
 });
 
+export const resetMemberPasswordSchema = z.object({
+  password: z.string().min(8).max(128),
+});
+
 export const banUserSchema = z.object({
   reason: z.string().trim().max(200).optional(),
 });
@@ -823,6 +827,7 @@ export type StaffAuditLog = {
     | "admin_permission_changed"
     | "owner_permission_changed"
     | "member_renamed"
+    | "member_password_reset"
     | "member_banned"
     | "member_unbanned"
     | "poll_created"

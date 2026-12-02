@@ -1,6 +1,14 @@
 export const releases = [
   {
     date: "December 2, 2026",
+    title: "Owner password resets",
+    features: [
+      "The site owner can reset a member's password from Server settings under Members; only the owner can access the action.",
+      "Resetting a password signs the member out of active sessions, and password values are never written to the staff audit log.",
+    ],
+  },
+  {
+    date: "December 2, 2026",
     title: "Scramjet browser new-tab mode",
     features: [
       "Open the Scramjet browser in a separate tab or inside an about:blank tab for a full-screen browsing view, with a button to return to chat.",

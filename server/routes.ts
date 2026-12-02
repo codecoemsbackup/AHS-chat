@@ -34,6 +34,7 @@ import {
   updateChannelSchema,
   updateAdminSchema,
   updateOwnerSchema,
+  resetMemberPasswordSchema,
   banUserSchema,
   localSignupSchema,
   localLoginSchema,
@@ -1978,6 +1979,46 @@ export async function registerRoutes(app: Express): Promise<Server> {
         res.json(publicUser(user, actor));
       } catch (error: any) {
         sendError(res, error, "Failed to change member name");
+      }
+    },
+  );
+
+  app.put(
+    "/api/server/members/:userId/password",
+    isAuthenticated,
+    async (req: any, res: Response) => {
+      try {
+        const actor = await activeUser(req, res, false);
+        if (!actor) return;
+        if (!actor.isOwner) {
+          return res.status(403).json({ message: "Only the owner can reset member passwords" });
+        }
+        const target = await storage.getUser(req.params.userId);
+        if (!target) return res.status(404).json({ message: "Member not found" });
+        if (target.isOwner) {
+          return res.status(400).json({ message: "Owner passwords cannot be reset here" });
+        }
+
+        const { password } = resetMemberPasswordSchema.parse(req.body);
+        const passwordHash = await hashPassword(password);
+        const updated = await storage.resetMemberPassword(target.id, passwordHash);
+        if (!updated) return res.status(404).json({ message: "Member not found" });
+
+        ioFor(app)?.sockets.sockets.forEach((socket) => {
+          if (socket.data.userId === target.id) socket.disconnect(true);
+        });
+        await recordStaffAuditLog(app, {
+          action: "member_password_reset",
+          actorId: actor.id,
+          actorName: actor.username || actor.firstName || "Owner",
+          summary: `reset the password for ${target.username || target.firstName || "a member"}`,
+          details: `Target member ID: ${target.id}\nAll active sessions were invalidated.`,
+          targetId: target.id,
+          targetName: target.username || target.firstName || "Member",
+        });
+        res.json({ success: true });
+      } catch (error: any) {
+        sendError(res, error, "Failed to reset member password");
       }
     },
   );

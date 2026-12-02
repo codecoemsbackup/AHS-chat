@@ -256,6 +256,7 @@ export interface IStorage {
   getUserByEmail(email: string): Promise<User | undefined>;
   updateEmail(userId: string, email: string): Promise<User>;
   createLocalUser(username: string, email: string, passwordHash: string, firstName: string, lastName: string): Promise<User>;
+  resetMemberPassword(userId: string, passwordHash: string): Promise<boolean>;
   updateRealName(userId: string, firstName: string, lastName: string): Promise<User>;
   updateUserStatus(userId: string, status: string): Promise<void>;
   updateCustomStatus(userId: string, customStatus: string | null): Promise<User>;
@@ -836,6 +837,23 @@ export class DatabaseStorage implements IStorage {
       .returning();
     await this.ensureServer();
     return user;
+  }
+
+  async resetMemberPassword(userId: string, passwordHash: string): Promise<boolean> {
+    return db.transaction(async (tx) => {
+      const [updatedUser] = await tx
+        .update(users)
+        .set({ passwordHash, updatedAt: new Date() })
+        .where(eq(users.id, userId))
+        .returning({ id: users.id });
+      if (!updatedUser) return false;
+
+      await tx.execute(sql`
+        DELETE FROM "sessions"
+        WHERE sess -> 'passport' -> 'user' -> 'claims' ->> 'sub' = ${userId}
+      `);
+      return true;
+    });
   }
 
   async updateRealName(userId: string, firstName: string, lastName: string): Promise<User> {
