@@ -1,6 +1,14 @@
 export const releases = [
   {
     date: "December 2, 2026",
+    title: "Scramjet browser tabs",
+    features: [
+      "Open multiple sites in separate tabs inside the Scramjet browser; each tab keeps its own page and navigation history.",
+      "Some websites may block proxy traffic or rely on browser features that the in-app proxy cannot support.",
+    ],
+  },
+  {
+    date: "December 2, 2026",
     title: "Owner YouTube player",
     features: [
       "CodeCoems can open YouTube from Appearance and play a video by pasting its YouTube URL or 11-character video ID into YouTube's official embedded player.",

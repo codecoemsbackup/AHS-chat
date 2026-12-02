@@ -3,10 +3,12 @@ import {
   ArrowLeft,
   ArrowRight,
   LoaderCircle,
+  Plus,
   RotateCw,
   Search,
+  X,
 } from "lucide-react";
-import type { Frame } from "@mercuryworkshop/scramjet-controller";
+import type { Controller, Frame } from "@mercuryworkshop/scramjet-controller";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -14,9 +16,12 @@ interface ScramjetBrowserPanelProps {
   open: boolean;
 }
 
-type ScramjetController = {
-  createFrame(element: HTMLIFrameElement): Frame;
-};
+interface BrowserTab {
+  id: number;
+  address: string;
+}
+
+const START_PAGE = "https://duckduckgo.com/";
 
 const scriptLoads = new Map<string, Promise<void>>();
 
@@ -56,17 +61,21 @@ function normalizeAddress(input: string): string {
 }
 
 export default function ScramjetBrowserPanel({ open }: ScramjetBrowserPanelProps) {
-  const iframeRef = useRef<HTMLIFrameElement>(null);
-  const frameRef = useRef<Frame | null>(null);
+  const iframeElementsRef = useRef(new Map<number, HTMLIFrameElement>());
+  const frameRefs = useRef(new Map<number, Frame>());
+  const controllerRef = useRef<Controller | null>(null);
+  const nextTabIdRef = useRef(2);
   const initializedRef = useRef(false);
-  const [address, setAddress] = useState("https://duckduckgo.com/");
+  const [tabs, setTabs] = useState<BrowserTab[]>([{ id: 1, address: START_PAGE }]);
+  const [activeTabId, setActiveTabId] = useState(1);
+  const [address, setAddress] = useState(START_PAGE);
   const [loading, setLoading] = useState(false);
   const [ready, setReady] = useState(false);
-  const [status, setStatus] = useState("Enter a website address or search term.");
+  const [status, setStatus] = useState("Starting secure browser connection...");
   const [error, setError] = useState("");
 
   useEffect(() => {
-    if (!open || initializedRef.current || !iframeRef.current) return;
+    if (!open || initializedRef.current) return;
     let active = true;
 
     const initialize = async () => {
@@ -117,13 +126,10 @@ export default function ScramjetBrowserPanel({ open }: ScramjetBrowserPanelProps
         const controller = new Controller({ serviceworker: serviceWorker, transport });
         await controller.wait();
 
-        if (!active || !iframeRef.current) return;
-        const frame = controller.createFrame(iframeRef.current);
-        frameRef.current = frame;
-        frame.go("https://duckduckgo.com/");
+        if (!active) return;
+        controllerRef.current = controller;
         initializedRef.current = true;
         setReady(true);
-        setAddress("https://duckduckgo.com/");
         setStatus("Connected. Browse responsibly.");
       } catch (initializationError) {
         if (!active) return;
@@ -144,10 +150,65 @@ export default function ScramjetBrowserPanel({ open }: ScramjetBrowserPanelProps
     };
   }, [open]);
 
+  useEffect(() => {
+    const controller = controllerRef.current;
+    if (!ready || !controller) return;
+
+    for (const tab of tabs) {
+      if (frameRefs.current.has(tab.id)) continue;
+      const element = iframeElementsRef.current.get(tab.id);
+      if (!element) continue;
+      const frame = controller.createFrame(element);
+      frameRefs.current.set(tab.id, frame);
+      frame.go(tab.address);
+    }
+  }, [ready, tabs]);
+
+  const activeFrame = frameRefs.current.get(activeTabId);
+
+  const activateTab = (tab: BrowserTab) => {
+    setActiveTabId(tab.id);
+    setAddress(tab.address);
+    setError("");
+  };
+
+  const createTab = () => {
+    const tab = { id: nextTabIdRef.current++, address: START_PAGE };
+    setTabs((current) => [...current, tab]);
+    activateTab(tab);
+  };
+
+  const closeTab = (tabId: number) => {
+    const frame = frameRefs.current.get(tabId);
+    if (frame && controllerRef.current) {
+      controllerRef.current.frames = controllerRef.current.frames.filter(
+        (current) => current !== frame,
+      );
+    }
+    frameRefs.current.delete(tabId);
+    iframeElementsRef.current.delete(tabId);
+
+    const remaining = tabs.filter((tab) => tab.id !== tabId);
+    if (remaining.length === 0) {
+      const replacement = { id: nextTabIdRef.current++, address: START_PAGE };
+      setTabs([replacement]);
+      activateTab(replacement);
+      return;
+    }
+    setTabs(remaining);
+    if (activeTabId === tabId) {
+      const oldIndex = tabs.findIndex((tab) => tab.id === tabId);
+      activateTab(remaining[Math.min(oldIndex, remaining.length - 1)]);
+    }
+  };
+
   const navigateTo = (url: string) => {
     setAddress(url);
     setError("");
-    frameRef.current?.go(url);
+    activeFrame?.go(url);
+    setTabs((current) =>
+      current.map((tab) => tab.id === activeTabId ? { ...tab, address: url } : tab),
+    );
   };
 
   const navigate = (event: FormEvent) => {
@@ -162,7 +223,57 @@ export default function ScramjetBrowserPanel({ open }: ScramjetBrowserPanelProps
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <form className="flex items-center gap-1 border-b p-2" onSubmit={navigate}>
+      <div role="tablist" aria-label="Browser tabs" className="flex items-center gap-1 overflow-x-auto border-b px-2 pt-2">
+        {tabs.map((tab, index) => {
+          let label = "New tab";
+          try {
+            label = new URL(tab.address).hostname.replace(/^www\./, "");
+          } catch {
+            // Keep the generic tab label for malformed addresses.
+          }
+          return (
+            <div
+              key={tab.id}
+              className={`flex max-w-56 shrink-0 items-center rounded-t-md border border-b-0 ${
+                activeTabId === tab.id ? "bg-background" : "bg-muted/40"
+              }`}
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTabId === tab.id}
+                aria-label={`Tab ${index + 1}: ${label}`}
+                title={tab.address}
+                className="min-w-0 truncate px-3 py-2 text-sm"
+                onClick={() => activateTab(tab)}
+              >
+                {label}
+              </button>
+              <button
+                type="button"
+                aria-label={`Close ${label} tab`}
+                title={`Close ${label} tab`}
+                className="mr-1 rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+                onClick={() => closeTab(tab.id)}
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          );
+        })}
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          aria-label="Open new browser tab"
+          title="New tab"
+          disabled={!ready}
+          onClick={createTab}
+        >
+          <Plus className="h-4 w-4" />
+        </Button>
+      </div>
+      <form className="flex min-w-0 items-center gap-1 border-b p-2" onSubmit={navigate}>
         <Button
           type="button"
           variant="ghost"
@@ -170,7 +281,7 @@ export default function ScramjetBrowserPanel({ open }: ScramjetBrowserPanelProps
           aria-label="Go back"
           title="Go back"
           disabled={!ready}
-          onClick={() => frameRef.current?.back()}
+          onClick={() => activeFrame?.back()}
         >
           <ArrowLeft className="h-4 w-4" />
         </Button>
@@ -181,7 +292,7 @@ export default function ScramjetBrowserPanel({ open }: ScramjetBrowserPanelProps
           aria-label="Go forward"
           title="Go forward"
           disabled={!ready}
-          onClick={() => frameRef.current?.forward()}
+          onClick={() => activeFrame?.forward()}
         >
           <ArrowRight className="h-4 w-4" />
         </Button>
@@ -192,7 +303,7 @@ export default function ScramjetBrowserPanel({ open }: ScramjetBrowserPanelProps
           aria-label="Reload page"
           title="Reload page"
           disabled={!ready}
-          onClick={() => frameRef.current?.reload()}
+          onClick={() => activeFrame?.reload()}
         >
           <RotateCw className="h-4 w-4" />
         </Button>
@@ -218,14 +329,21 @@ export default function ScramjetBrowserPanel({ open }: ScramjetBrowserPanelProps
           {status}
         </div>
       ) : null}
-      <iframe
-        ref={iframeRef}
-        title="Scramjet proxied browser"
-        className="min-h-0 w-full flex-1 border-0 bg-white"
-        allow="autoplay; fullscreen; picture-in-picture; encrypted-media"
-        allowFullScreen
-        referrerPolicy="no-referrer"
-      />
+      {tabs.map((tab) => (
+        <iframe
+          key={tab.id}
+          ref={(element) => {
+            if (element) iframeElementsRef.current.set(tab.id, element);
+            else iframeElementsRef.current.delete(tab.id);
+          }}
+          title={`Scramjet tab: ${tab.address}`}
+          className="min-h-0 w-full flex-1 border-0 bg-white"
+          allow="autoplay; fullscreen; picture-in-picture; encrypted-media"
+          allowFullScreen
+          referrerPolicy="no-referrer"
+          hidden={activeTabId !== tab.id}
+        />
+      ))}
     </div>
   );
 }
