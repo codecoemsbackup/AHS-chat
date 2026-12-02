@@ -22,6 +22,7 @@ import {
   BellOff,
   Globe2,
   ExternalLink,
+  PanelTop,
   X,
   Check,
   UserPlus,
@@ -89,6 +90,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 interface ServerData {
   server: Server;
@@ -100,6 +107,27 @@ const ADMIN_ONLY_CHANNELS = new Set(["announcements", "polls", "staff", "audit-l
 const MESSAGE_PAGE_SIZE = 30;
 const TITAN_BOT_ID = "titan-bot";
 const TitanBotPanel = lazy(() => import("@/components/TitanBotPanel"));
+
+function openScramjetTab(aboutBlank: boolean): Window {
+  const tab = window.open(aboutBlank ? "about:blank" : "/browser", "_blank");
+  if (!tab) throw new Error("The new tab was blocked. Allow pop-ups and try again.");
+
+  tab.opener = null;
+  if (aboutBlank) {
+    tab.document.title = "Scramjet browser";
+    tab.document.documentElement.style.cssText = "height:100%;margin:0";
+    tab.document.body.style.cssText = "height:100%;margin:0;overflow:hidden";
+    const frame = tab.document.createElement("iframe");
+    frame.src = new URL("/browser", window.location.href).href;
+    frame.title = "AHS Chat Scramjet browser";
+    frame.allow = "autoplay; fullscreen; picture-in-picture; encrypted-media";
+    frame.allowFullscreen = true;
+    frame.referrerPolicy = "no-referrer";
+    frame.style.cssText = "position:fixed;inset:0;width:100%;height:100%;border:0";
+    tab.document.body.append(frame);
+  }
+  return tab;
+}
 
 function createTitanBotConversation(userId: string): DmConversationWithPeer {
   const now = new Date();
@@ -246,6 +274,18 @@ export default function ChatPage() {
   const [channelUnread, setChannelUnread] = useState<Record<string, ChannelUnread>>({});
   const [dmUnreadCounts, setDmUnreadCounts] = useState<Record<string, number>>({});
   const [dmUnreadLoadedUserId, setDmUnreadLoadedUserId] = useState<string | null>(null);
+  const openBrowserTab = (aboutBlank: boolean) => {
+    try {
+      openScramjetTab(aboutBlank);
+    } catch (error) {
+      console.error("Couldn't open the Scramjet browser tab", error);
+      toast({
+        title: "Couldn't open browser tab",
+        description: error instanceof Error ? error.message : "Allow pop-ups and try again.",
+        variant: "destructive",
+      });
+    }
+  };
   const unreadLoadedForUser = useRef<string | null>(null);
   const selectedChannelRef = useRef<string | null>(null);
   const selectedDmRef = useRef<string | null>(null);
@@ -1716,17 +1756,28 @@ export default function ChatPage() {
           <DialogHeader className="border-b px-4 py-3 pr-16">
             <div className="flex items-center justify-between gap-4">
               <DialogTitle>Scramjet browser</DialogTitle>
-              <Button variant="ghost" size="icon" asChild>
-                <a
-                  href="/browser"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label="Open Scramjet browser in a new tab"
-                  title="Open in new tab"
-                >
-                  <ExternalLink className="h-4 w-4" />
-                </a>
-              </Button>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label="Open Scramjet browser in a new tab"
+                    title="Open in new tab"
+                  >
+                    <ExternalLink className="h-4 w-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem onSelect={() => openBrowserTab(false)}>
+                    <ExternalLink className="h-4 w-4" />
+                    Open in a new tab
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => openBrowserTab(true)}>
+                    <PanelTop className="h-4 w-4" />
+                    Open in about:blank
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             </div>
             <DialogDescription>
               Browse with the AHS Chat-hosted Scramjet proxy. Only signed-in members can connect.

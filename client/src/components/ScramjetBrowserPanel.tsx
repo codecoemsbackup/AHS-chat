@@ -47,7 +47,7 @@ function normalizeAddress(input: string): string {
     ? value
     : value.includes(".") && !/\s/.test(value)
       ? `https://${value}`
-      : `https://www.google.com/search?q=${encodeURIComponent(value)}`;
+      : `https://duckduckgo.com/?q=${encodeURIComponent(value)}`;
   const url = new URL(candidate);
   if (url.protocol !== "http:" && url.protocol !== "https:") {
     throw new Error("Only HTTP and HTTPS websites are supported");
@@ -59,7 +59,7 @@ export default function ScramjetBrowserPanel({ open }: ScramjetBrowserPanelProps
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const frameRef = useRef<Frame | null>(null);
   const initializedRef = useRef(false);
-  const [address, setAddress] = useState("https://www.youtube.com/");
+  const [address, setAddress] = useState("https://duckduckgo.com/");
   const [loading, setLoading] = useState(false);
   const [ready, setReady] = useState(false);
   const [status, setStatus] = useState("Enter a website address or search term.");
@@ -119,10 +119,10 @@ export default function ScramjetBrowserPanel({ open }: ScramjetBrowserPanelProps
         if (!active || !iframeRef.current) return;
         const frame = controller.createFrame(iframeRef.current);
         frameRef.current = frame;
-        frame.go("https://www.youtube.com/");
+        frame.go("https://duckduckgo.com/");
         initializedRef.current = true;
         setReady(true);
-        setAddress("https://www.youtube.com/");
+        setAddress("https://duckduckgo.com/");
         setStatus("Connected. Browse responsibly.");
       } catch (initializationError) {
         if (!active) return;
