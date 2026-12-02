@@ -113,6 +113,7 @@ export default function ScramjetBrowserPanel({ open }: ScramjetBrowserPanelProps
         const wispUrl = new URL(`/wisp/${tokenData.token}/`, window.location.href);
         wispUrl.protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
         const transport = new LibcurlClient({ wisp: wispUrl.href });
+        await transport.init();
         const controller = new Controller({ serviceworker: serviceWorker, transport });
         await controller.wait();
 
