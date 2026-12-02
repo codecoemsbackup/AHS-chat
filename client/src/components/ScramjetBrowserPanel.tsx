@@ -21,7 +21,7 @@ interface BrowserTab {
   address: string;
 }
 
-const START_PAGE = "https://duckduckgo.com/";
+const START_PAGE = "https://www.bing.com/";
 
 const scriptLoads = new Map<string, Promise<void>>();
 
@@ -52,7 +52,7 @@ function normalizeAddress(input: string): string {
     ? value
     : value.includes(".") && !/\s/.test(value)
       ? `https://${value}`
-      : `https://duckduckgo.com/?q=${encodeURIComponent(value)}`;
+      : `https://www.bing.com/search?q=${encodeURIComponent(value)}`;
   const url = new URL(candidate);
   if (url.protocol !== "http:" && url.protocol !== "https:") {
     throw new Error("Only HTTP and HTTPS websites are supported");

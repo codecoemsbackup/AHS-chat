@@ -28,7 +28,7 @@ export const releases = [
     features: [
       "Open the Scramjet browser in a separate tab or inside an about:blank tab for a full-screen browsing view, with a button to return to chat.",
       "The embedded browser now fills nearly the entire screen while keeping its close button accessible.",
-      "Search terms entered in the address bar use DuckDuckGo by default.",
+      "Search terms entered in the address bar use Bing by default.",
     ],
   },
   {
