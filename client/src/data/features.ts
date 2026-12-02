@@ -5,7 +5,6 @@ export const releases = [
     features: [
       "Open the Scramjet browser in a separate tab for a full-screen browsing view, with a button to return to chat.",
       "The embedded browser now fills nearly the entire screen while keeping its close button accessible.",
-      "Use the Spotify shortcut to open Spotify's web player through the Scramjet browser.",
     ],
   },
   {

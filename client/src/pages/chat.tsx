@@ -1975,42 +1975,46 @@ export default function ChatPage() {
           }`}
           style={{ top: "var(--site-announcement-height, 0px)", bottom: 0 }}
         >
-          <div className="flex items-center gap-2 border-b border-sidebar-border p-3 sm:gap-3 sm:p-4">
-            <BrandLogo className="h-10 w-10 shrink-0 object-contain" />
-            <div className="min-w-0 flex-1">
-              <p className="truncate font-bold tracking-tight">AHS Chat</p>
-              <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground">Titans Academy</p>
+          <div className="flex flex-col gap-2 border-b border-sidebar-border p-3 sm:p-4">
+            <div className="flex min-w-0 items-center gap-3">
+              <BrandLogo className="h-10 w-10 shrink-0 object-contain" />
+              <div className="min-w-0 flex-1">
+                <p className="truncate font-bold tracking-tight">AHS Chat</p>
+                <p className="truncate text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground">Titans Academy</p>
+              </div>
             </div>
-            {user.isAdmin && (
+            <div className="flex items-center justify-end gap-1">
+              {user.isAdmin && (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => setSettingsOpen(true)}
+                  aria-label="Open server settings"
+                >
+                  <Settings className="h-4 w-4" />
+                </Button>
+              )}
               <Button
                 variant="ghost"
                 size="icon"
-                onClick={() => setSettingsOpen(true)}
-                aria-label="Open server settings"
+                onClick={() => setAppearanceOpen(true)}
+                aria-label="Open appearance settings"
+                title="Appearance settings"
               >
-                <Settings className="h-4 w-4" />
+                <Palette className="h-4 w-4" />
               </Button>
-            )}
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => setAppearanceOpen(true)}
-              aria-label="Open appearance settings"
-              title="Appearance settings"
-            >
-              <Palette className="h-4 w-4" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => setScramjetOpen(true)}
-              aria-label="Open Scramjet browser"
-              title="Scramjet browser"
-              data-testid="button-scramjet-browser"
-            >
-              <Globe2 className="h-4 w-4" />
-            </Button>
-            <ThemeToggle />
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => setScramjetOpen(true)}
+                aria-label="Open Scramjet browser"
+                title="Scramjet browser"
+                data-testid="button-scramjet-browser"
+              >
+                <Globe2 className="h-4 w-4" />
+              </Button>
+              <ThemeToggle />
+            </div>
           </div>
 
           <div className="border-b border-sidebar-border p-4">
