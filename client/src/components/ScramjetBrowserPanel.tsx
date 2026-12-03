@@ -150,10 +150,13 @@ export default function ScramjetBrowserPanel({ open }: ScramjetBrowserPanelProps
         ]);
         const wispUrl = new URL(`/wisp/${tokenData.token}/`, window.location.href);
         wispUrl.protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-        const transport = new LibcurlClient({ wisp: wispUrl.href });
-        await transport.init();
+        const transport = new LibcurlClient({
+          wisp: wispUrl.href,
+          connections: [64, 50, 10],
+        });
+        const transportInitialization = transport.init();
         const controller = new Controller({ serviceworker: serviceWorker, transport });
-        await controller.wait();
+        await Promise.all([transportInitialization, controller.wait()]);
 
         if (!active) return;
         controllerRef.current = controller;
@@ -452,7 +455,7 @@ export default function ScramjetBrowserPanel({ open }: ScramjetBrowserPanelProps
           }}
           title={`Scramjet tab: ${tab.address}`}
           className="min-h-0 w-full flex-1 border-0 bg-white"
-          allow="autoplay; fullscreen; picture-in-picture; encrypted-media"
+          allow="autoplay; fullscreen; picture-in-picture; encrypted-media; gamepad; pointer-lock"
           allowFullScreen
           referrerPolicy="no-referrer"
           onLoad={() => handleFrameLoad(tab.id)}

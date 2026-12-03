@@ -1,6 +1,13 @@
 export const releases = [
   {
     date: "December 3, 2026",
+    title: "Game proxy performance",
+    features: [
+      "The Scramjet browser supports pointer-lock and gamepad features for compatible web games, uses more parallel connections per site, and initializes its controller alongside the network transport.",
+    ],
+  },
+  {
+    date: "December 3, 2026",
     title: "Proxy tabs and Bing search",
     features: [
       "Links that request a separate window now open in a new tab inside the proxy.",
