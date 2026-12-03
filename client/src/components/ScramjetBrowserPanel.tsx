@@ -10,8 +10,26 @@ import {
   X,
 } from "lucide-react";
 import type { Controller, Frame } from "@mercuryworkshop/scramjet-controller";
+import type {
+  ScramjetController as ScramjetV1Controller,
+  ScramjetFrame as ScramjetV1Frame,
+} from "@mercuryworkshop/scramjet-v1";
+import type { UVConfig } from "@titaniumnetwork-dev/ultraviolet/uv";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+
+declare global {
+  interface Window {
+    __uv$config: UVConfig;
+  }
+}
 
 interface ScramjetBrowserPanelProps {
   open: boolean;
@@ -20,6 +38,23 @@ interface ScramjetBrowserPanelProps {
 interface BrowserTab {
   id: number;
   address: string;
+}
+
+type BrowserEngine = "sj2" | "sj1" | "uv";
+
+interface BrowserFrame {
+  element: HTMLIFrameElement;
+  go(url: string): void;
+  back(): void;
+  forward(): void;
+  reload(): void;
+  getAddress(href: string): string | null;
+  dispose(): void;
+}
+
+interface BrowserRuntime {
+  createFrame(element: HTMLIFrameElement): BrowserFrame;
+  dispose(): void;
 }
 
 const START_PAGE = "https://www.bing.com/";
@@ -61,7 +96,7 @@ function normalizeAddress(input: string): string {
   return url.href;
 }
 
-function getFrameAddress(frame: Frame, href: string): string | null {
+function getScramjetV2Address(frame: Frame, href: string): string | null {
   const currentUrl = new URL(
     href,
     frame.element.contentWindow?.location.href ?? window.location.href,
@@ -78,23 +113,34 @@ function getFrameAddress(frame: Frame, href: string): string | null {
     : null;
 }
 
+function getHttpAddress(value: string): string | null {
+  const url = new URL(value);
+  return url.protocol === "http:" || url.protocol === "https:" ? url.href : null;
+}
+
 export default function ScramjetBrowserPanel({ open }: ScramjetBrowserPanelProps) {
   const iframeElementsRef = useRef(new Map<number, HTMLIFrameElement>());
-  const frameRefs = useRef(new Map<number, Frame>());
+  const frameRefs = useRef(new Map<number, BrowserFrame>());
   const addressInputRef = useRef<HTMLInputElement>(null);
-  const controllerRef = useRef<Controller | null>(null);
+  const runtimeRef = useRef<BrowserRuntime | null>(null);
   const nextTabIdRef = useRef(2);
-  const initializedRef = useRef(false);
   const [tabs, setTabs] = useState<BrowserTab[]>([{ id: 1, address: START_PAGE }]);
   const [activeTabId, setActiveTabId] = useState(1);
   const [address, setAddress] = useState(START_PAGE);
+  const [engine, setEngine] = useState<BrowserEngine>("sj2");
   const [loading, setLoading] = useState(false);
   const [ready, setReady] = useState(false);
   const [status, setStatus] = useState("Starting secure browser connection...");
   const [error, setError] = useState("");
 
   useEffect(() => {
-    if (!open || initializedRef.current) return;
+    frameRefs.current.forEach((frame) => frame.dispose());
+    frameRefs.current.clear();
+    runtimeRef.current?.dispose();
+    runtimeRef.current = null;
+    setReady(false);
+    if (!open) return;
+
     let active = true;
 
     const initialize = async () => {
@@ -139,30 +185,148 @@ export default function ScramjetBrowserPanel({ open }: ScramjetBrowserPanelProps
             }
             return serviceWorker;
           })(),
-          (async () => {
-            await loadScript("/scramjet/scramjet.js");
-            await loadScript("/controller/controller.api.js");
-          })(),
-        ]);
-        const [{ Controller }, { default: LibcurlClient }] = await Promise.all([
-          import("@mercuryworkshop/scramjet-controller"),
-          import("@mercuryworkshop/libcurl-transport"),
+          engine === "sj2"
+            ? (async () => {
+                await loadScript("/scramjet/scramjet.js");
+                await loadScript("/controller/controller.api.js");
+              })()
+            : engine === "sj1"
+              ? loadScript("/sj1/scramjet.all.js")
+              : (async () => {
+                  await loadScript("/ultraviolet/uv.bundle.js");
+                  await loadScript("/uv.config.js");
+                })(),
         ]);
         const wispUrl = new URL(`/wisp/${tokenData.token}/`, window.location.href);
         wispUrl.protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-        const transport = new LibcurlClient({
-          wisp: wispUrl.href,
-          connections: [64, 50, 10],
-        });
-        const transportInitialization = transport.init();
-        const controller = new Controller({ serviceworker: serviceWorker, transport });
-        await Promise.all([transportInitialization, controller.wait()]);
+        let runtime: BrowserRuntime;
 
-        if (!active) return;
-        controllerRef.current = controller;
-        initializedRef.current = true;
+        if (engine === "sj2") {
+          const [{ Controller }, { default: LibcurlClient }] = await Promise.all([
+            import("@mercuryworkshop/scramjet-controller"),
+            import("@mercuryworkshop/libcurl-transport"),
+          ]);
+          const transport = new LibcurlClient({
+            wisp: wispUrl.href,
+            connections: [64, 50, 10],
+          });
+          const transportInitialization = transport.init();
+          const controller = new Controller({ serviceworker: serviceWorker, transport });
+          await Promise.all([transportInitialization, controller.wait()]);
+          runtime = {
+            createFrame(element) {
+              const frame = controller.createFrame(element);
+              return {
+                element,
+                go: (url) => frame.go(url),
+                back: () => frame.back(),
+                forward: () => frame.forward(),
+                reload: () => frame.reload(),
+                getAddress: (href) => getScramjetV2Address(frame, href),
+                dispose: () => {
+                  controller.frames = controller.frames.filter(
+                    (current) => current !== frame,
+                  );
+                  element.src = "about:blank";
+                },
+              };
+            },
+            dispose() {},
+          };
+        } else {
+          const { BareMuxConnection } = await import("@mercuryworkshop/bare-mux");
+          const connection = new BareMuxConnection("/baremux/worker.js");
+          await connection.setTransport("/epoxy/index.mjs", [{ wisp: wispUrl.href }]);
+
+          if (engine === "sj1") {
+            const { ScramjetController } = window.$scramjetLoadController();
+            const controller: ScramjetV1Controller = new ScramjetController({
+              prefix: "/sj1/",
+              files: {
+                wasm: "/sj1/scramjet.wasm.wasm",
+                all: "/sj1/scramjet.all.js",
+                sync: "/sj1/scramjet.sync.js",
+              },
+            });
+            await controller.init();
+            runtime = {
+              createFrame(element) {
+                const frame: ScramjetV1Frame = controller.createFrame(element);
+                return {
+                  element,
+                  go: (url) => frame.go(url),
+                  back: () => frame.back(),
+                  forward: () => frame.forward(),
+                  reload: () => frame.reload(),
+                  getAddress: (href) => {
+                    try {
+                      return getHttpAddress(controller.decodeUrl(href));
+                    } catch {
+                      return null;
+                    }
+                  },
+                  dispose: () => {
+                    element.src = "about:blank";
+                  },
+                };
+              },
+              dispose() {},
+            };
+          } else {
+            const ultravioletConfig = window.__uv$config;
+            const prefix = ultravioletConfig.prefix;
+            const encodeUrl = ultravioletConfig.encodeUrl;
+            const decodeUrl = ultravioletConfig.decodeUrl;
+            if (!prefix || !encodeUrl || !decodeUrl) {
+              throw new Error("Ultraviolet configuration is incomplete.");
+            }
+            runtime = {
+              createFrame(element) {
+                return {
+                  element,
+                  go(url) {
+                    element.src = prefix + encodeUrl(url);
+                  },
+                  back: () => element.contentWindow?.history.back(),
+                  forward: () => element.contentWindow?.history.forward(),
+                  reload: () => element.contentWindow?.location.reload(),
+                  getAddress(href) {
+                    try {
+                      const proxiedUrl = new URL(href);
+                      if (
+                        proxiedUrl.origin !== window.location.origin ||
+                        !proxiedUrl.pathname.startsWith(prefix)
+                      ) {
+                        return null;
+                      }
+                      const encodedUrl = proxiedUrl.pathname.slice(prefix.length);
+                      const decodedUrl = decodeUrl(encodedUrl);
+                      return getHttpAddress(decodedUrl + proxiedUrl.hash);
+                    } catch {
+                      return null;
+                    }
+                  },
+                  dispose: () => {
+                    element.src = "about:blank";
+                  },
+                };
+              },
+              dispose() {},
+            };
+          }
+        }
+
+        if (!active) {
+          runtime.dispose();
+          return;
+        }
+        runtimeRef.current = runtime;
         setReady(true);
-        setStatus("Connected. Browse responsibly.");
+        setStatus(
+          `Connected with ${
+            engine === "uv" ? "Ultraviolet" : engine === "sj1" ? "Scramjet v1" : "Scramjet v2"
+          }.`,
+        );
       } catch (initializationError) {
         if (!active) return;
         setError(
@@ -179,21 +343,25 @@ export default function ScramjetBrowserPanel({ open }: ScramjetBrowserPanelProps
     void initialize();
     return () => {
       active = false;
+      runtimeRef.current?.dispose();
+      runtimeRef.current = null;
+      frameRefs.current.forEach((frame) => frame.dispose());
+      frameRefs.current.clear();
     };
-  }, [open]);
+  }, [engine, open]);
 
   useEffect(() => {
-    const controller = controllerRef.current;
-    if (!ready || !controller) return;
+    const runtime = runtimeRef.current;
+    if (!ready || !runtime) return;
 
     const tab = tabs.find((current) => current.id === activeTabId);
     if (!tab || frameRefs.current.has(tab.id)) return;
     const element = iframeElementsRef.current.get(tab.id);
     if (!element) return;
-    const frame = controller.createFrame(element);
+    const frame = runtime.createFrame(element);
     frameRefs.current.set(tab.id, frame);
     frame.go(tab.address);
-  }, [activeTabId, ready, tabs]);
+  }, [activeTabId, engine, ready, tabs]);
 
   const activeFrame = frameRefs.current.get(activeTabId);
 
@@ -202,8 +370,7 @@ export default function ScramjetBrowserPanel({ open }: ScramjetBrowserPanelProps
     if (!frame) return;
 
     try {
-      const nextAddress = getFrameAddress(
-        frame,
+      const nextAddress = frame.getAddress(
         frame.element.contentWindow?.location.href ?? "",
       );
       if (!nextAddress) return;
@@ -244,11 +411,7 @@ export default function ScramjetBrowserPanel({ open }: ScramjetBrowserPanelProps
 
   const closeTab = (tabId: number) => {
     const frame = frameRefs.current.get(tabId);
-    if (frame && controllerRef.current) {
-      controllerRef.current.frames = controllerRef.current.frames.filter(
-        (current) => current !== frame,
-      );
-    }
+    frame?.dispose();
     frameRefs.current.delete(tabId);
     iframeElementsRef.current.delete(tabId);
 
@@ -314,7 +477,7 @@ export default function ScramjetBrowserPanel({ open }: ScramjetBrowserPanelProps
         }
 
         try {
-          const destination = getFrameAddress(frame, anchor.href);
+          const destination = frame.getAddress(anchor.href);
           if (!destination) return;
           event.preventDefault();
           createTab(destination);
@@ -379,6 +542,22 @@ export default function ScramjetBrowserPanel({ open }: ScramjetBrowserPanelProps
         </Button>
       </div>
       <form className="flex min-w-0 items-center gap-1 border-b p-2" onSubmit={navigate}>
+        <Select
+          value={engine}
+          onValueChange={(value) => {
+            if (value === "uv" || value === "sj1" || value === "sj2") setEngine(value);
+          }}
+          disabled={loading}
+        >
+          <SelectTrigger aria-label="Proxy engine" className="w-36 shrink-0">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="uv">Ultraviolet</SelectItem>
+            <SelectItem value="sj1">Scramjet v1</SelectItem>
+            <SelectItem value="sj2">Scramjet v2</SelectItem>
+          </SelectContent>
+        </Select>
         <Button
           type="button"
           variant="ghost"
