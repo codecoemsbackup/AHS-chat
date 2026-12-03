@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   ArrowLeft,
   ArrowRight,
+  Home,
   LoaderCircle,
   Plus,
   RotateCw,
@@ -21,7 +22,7 @@ interface BrowserTab {
   address: string;
 }
 
-const START_PAGE = "https://www.bing.com/";
+const START_PAGE = "https://lite.duckduckgo.com/lite/";
 
 const scriptLoads = new Map<string, Promise<void>>();
 
@@ -52,7 +53,7 @@ function normalizeAddress(input: string): string {
     ? value
     : value.includes(".") && !/\s/.test(value)
       ? `https://${value}`
-      : `https://www.bing.com/search?q=${encodeURIComponent(value)}`;
+    : `https://lite.duckduckgo.com/lite/?q=${encodeURIComponent(value)}`;
   const url = new URL(candidate);
   if (url.protocol !== "http:" && url.protocol !== "https:") {
     throw new Error("Only HTTP and HTTPS websites are supported");
@@ -274,6 +275,17 @@ export default function ScramjetBrowserPanel({ open }: ScramjetBrowserPanelProps
         </Button>
       </div>
       <form className="flex min-w-0 items-center gap-1 border-b p-2" onSubmit={navigate}>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          aria-label="Go to home page"
+          title="Home"
+          disabled={!ready}
+          onClick={() => navigateTo(START_PAGE)}
+        >
+          <Home className="h-4 w-4" />
+        </Button>
         <Button
           type="button"
           variant="ghost"

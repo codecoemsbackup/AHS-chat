@@ -1,5 +1,13 @@
 export const releases = [
   {
+    date: "December 3, 2026",
+    title: "DuckDuckGo Lite browser home",
+    features: [
+      "The Scramjet browser now opens DuckDuckGo Lite by default, sends address-bar searches to Lite, and includes a Home button.",
+      "Search providers may still restrict traffic from proxy connections.",
+    ],
+  },
+  {
     date: "December 2, 2026",
     title: "Scramjet browser tabs",
     features: [
