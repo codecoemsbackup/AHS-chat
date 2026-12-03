@@ -126,7 +126,7 @@ export default function ScramjetBrowserPanel({ open }: ScramjetBrowserPanelProps
         if (!("serviceWorker" in navigator)) {
           throw new Error("This browser does not support secure browser sessions.");
         }
-        const [serviceWorker, , { Controller }, transport] = await Promise.all([
+        const [serviceWorker] = await Promise.all([
           (async () => {
             const registration = await navigator.serviceWorker.register("/sw.js", {
               scope: "/",
@@ -143,18 +143,15 @@ export default function ScramjetBrowserPanel({ open }: ScramjetBrowserPanelProps
             await loadScript("/scramjet/scramjet.js");
             await loadScript("/controller/controller.api.js");
           })(),
-          import("@mercuryworkshop/scramjet-controller"),
-          import("@mercuryworkshop/libcurl-transport").then(
-            async ({ default: LibcurlClient }) => {
-              const wispUrl = new URL(`/wisp/${tokenData.token}/`, window.location.href);
-              wispUrl.protocol =
-                window.location.protocol === "https:" ? "wss:" : "ws:";
-              const transport = new LibcurlClient({ wisp: wispUrl.href });
-              await transport.init();
-              return transport;
-            },
-          ),
         ]);
+        const [{ Controller }, { default: LibcurlClient }] = await Promise.all([
+          import("@mercuryworkshop/scramjet-controller"),
+          import("@mercuryworkshop/libcurl-transport"),
+        ]);
+        const wispUrl = new URL(`/wisp/${tokenData.token}/`, window.location.href);
+        wispUrl.protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+        const transport = new LibcurlClient({ wisp: wispUrl.href });
+        await transport.init();
         const controller = new Controller({ serviceworker: serviceWorker, transport });
         await controller.wait();
 
