@@ -22,7 +22,7 @@ interface BrowserTab {
   address: string;
 }
 
-const START_PAGE = "https://lite.duckduckgo.com/lite/";
+const START_PAGE = "https://lite.duckduckgo.com/";
 
 const scriptLoads = new Map<string, Promise<void>>();
 
@@ -53,7 +53,7 @@ function normalizeAddress(input: string): string {
     ? value
     : value.includes(".") && !/\s/.test(value)
       ? `https://${value}`
-    : `https://lite.duckduckgo.com/lite/?q=${encodeURIComponent(value)}`;
+    : `https://lite.duckduckgo.com/?q=${encodeURIComponent(value)}`;
   const url = new URL(candidate);
   if (url.protocol !== "http:" && url.protocol !== "https:") {
     throw new Error("Only HTTP and HTTPS websites are supported");
@@ -64,6 +64,7 @@ function normalizeAddress(input: string): string {
 export default function ScramjetBrowserPanel({ open }: ScramjetBrowserPanelProps) {
   const iframeElementsRef = useRef(new Map<number, HTMLIFrameElement>());
   const frameRefs = useRef(new Map<number, Frame>());
+  const addressInputRef = useRef<HTMLInputElement>(null);
   const controllerRef = useRef<Controller | null>(null);
   const nextTabIdRef = useRef(2);
   const initializedRef = useRef(false);
@@ -166,6 +167,44 @@ export default function ScramjetBrowserPanel({ open }: ScramjetBrowserPanelProps
   }, [ready, tabs]);
 
   const activeFrame = frameRefs.current.get(activeTabId);
+
+  const syncTabAddress = (tabId: number) => {
+    const frame = frameRefs.current.get(tabId);
+    if (!frame) return;
+
+    try {
+      const currentUrl = new URL(frame.element.contentWindow?.location.href ?? "");
+      const framePrefix = new URL(frame.prefix, window.location.href);
+      if (currentUrl.origin !== framePrefix.origin || !currentUrl.pathname.startsWith(framePrefix.pathname)) {
+        return;
+      }
+
+      const target = decodeURIComponent(currentUrl.pathname.slice(framePrefix.pathname.length));
+      const targetUrl = new URL(target);
+      if (targetUrl.protocol !== "http:" && targetUrl.protocol !== "https:") return;
+      const nextAddress = targetUrl.href;
+
+      setTabs((current) => {
+        const tab = current.find((item) => item.id === tabId);
+        if (!tab || tab.address === nextAddress) return current;
+        return current.map((item) =>
+          item.id === tabId ? { ...item, address: nextAddress } : item,
+        );
+      });
+      if (tabId === activeTabId && document.activeElement !== addressInputRef.current) {
+        setAddress(nextAddress);
+      }
+    } catch {
+      // Ignore transient or non-proxied iframe locations.
+    }
+  };
+
+  useEffect(() => {
+    if (!ready) return;
+    const syncActiveTab = () => syncTabAddress(activeTabId);
+    const intervalId = window.setInterval(syncActiveTab, 300);
+    return () => window.clearInterval(intervalId);
+  }, [activeTabId, ready]);
 
   const activateTab = (tab: BrowserTab) => {
     setActiveTabId(tab.id);
@@ -320,6 +359,7 @@ export default function ScramjetBrowserPanel({ open }: ScramjetBrowserPanelProps
           <RotateCw className="h-4 w-4" />
         </Button>
         <Input
+          ref={addressInputRef}
           value={address}
           onChange={(event) => setAddress(event.target.value)}
           placeholder="Search or enter a website address"
@@ -353,6 +393,7 @@ export default function ScramjetBrowserPanel({ open }: ScramjetBrowserPanelProps
           allow="autoplay; fullscreen; picture-in-picture; encrypted-media"
           allowFullScreen
           referrerPolicy="no-referrer"
+          onLoad={() => syncTabAddress(tab.id)}
           hidden={activeTabId !== tab.id}
         />
       ))}
