@@ -126,22 +126,35 @@ export default function ScramjetBrowserPanel({ open }: ScramjetBrowserPanelProps
         if (!("serviceWorker" in navigator)) {
           throw new Error("This browser does not support secure browser sessions.");
         }
-        const registration = await navigator.serviceWorker.register("/sw.js", { scope: "/" });
-        await navigator.serviceWorker.ready;
-        const serviceWorker =
-          navigator.serviceWorker.controller || registration.active;
-        if (!serviceWorker) throw new Error("The Scramjet service worker did not start.");
-
-        await loadScript("/scramjet/scramjet.js");
-        await loadScript("/controller/controller.api.js");
-        const [{ Controller }, { default: LibcurlClient }] = await Promise.all([
+        const [serviceWorker, , { Controller }, transport] = await Promise.all([
+          (async () => {
+            const registration = await navigator.serviceWorker.register("/sw.js", {
+              scope: "/",
+            });
+            await navigator.serviceWorker.ready;
+            const serviceWorker =
+              navigator.serviceWorker.controller || registration.active;
+            if (!serviceWorker) {
+              throw new Error("The Scramjet service worker did not start.");
+            }
+            return serviceWorker;
+          })(),
+          (async () => {
+            await loadScript("/scramjet/scramjet.js");
+            await loadScript("/controller/controller.api.js");
+          })(),
           import("@mercuryworkshop/scramjet-controller"),
-          import("@mercuryworkshop/libcurl-transport"),
+          import("@mercuryworkshop/libcurl-transport").then(
+            async ({ default: LibcurlClient }) => {
+              const wispUrl = new URL(`/wisp/${tokenData.token}/`, window.location.href);
+              wispUrl.protocol =
+                window.location.protocol === "https:" ? "wss:" : "ws:";
+              const transport = new LibcurlClient({ wisp: wispUrl.href });
+              await transport.init();
+              return transport;
+            },
+          ),
         ]);
-        const wispUrl = new URL(`/wisp/${tokenData.token}/`, window.location.href);
-        wispUrl.protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-        const transport = new LibcurlClient({ wisp: wispUrl.href });
-        await transport.init();
         const controller = new Controller({ serviceworker: serviceWorker, transport });
         await controller.wait();
 
@@ -173,15 +186,14 @@ export default function ScramjetBrowserPanel({ open }: ScramjetBrowserPanelProps
     const controller = controllerRef.current;
     if (!ready || !controller) return;
 
-    for (const tab of tabs) {
-      if (frameRefs.current.has(tab.id)) continue;
-      const element = iframeElementsRef.current.get(tab.id);
-      if (!element) continue;
-      const frame = controller.createFrame(element);
-      frameRefs.current.set(tab.id, frame);
-      frame.go(tab.address);
-    }
-  }, [ready, tabs]);
+    const tab = tabs.find((current) => current.id === activeTabId);
+    if (!tab || frameRefs.current.has(tab.id)) return;
+    const element = iframeElementsRef.current.get(tab.id);
+    if (!element) return;
+    const frame = controller.createFrame(element);
+    frameRefs.current.set(tab.id, frame);
+    frame.go(tab.address);
+  }, [activeTabId, ready, tabs]);
 
   const activeFrame = frameRefs.current.get(activeTabId);
 

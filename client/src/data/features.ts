@@ -4,7 +4,7 @@ export const releases = [
     title: "Proxy tabs and Bing search",
     features: [
       "Links that request a separate window now open in a new tab inside the proxy.",
-      "Bing is the default search engine, and address updates pause while the proxy is closed.",
+      "Bing is the default search engine, inactive tabs load on selection, and browser startup work runs concurrently.",
     ],
   },
   {
