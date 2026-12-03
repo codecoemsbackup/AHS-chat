@@ -1,6 +1,14 @@
 export const releases = [
   {
     date: "December 3, 2026",
+    title: "Proxy tabs and Bing search",
+    features: [
+      "Links that request a separate window now open in a new tab inside the proxy.",
+      "Bing is the default search engine, and address updates pause while the proxy is closed.",
+    ],
+  },
+  {
+    date: "December 3, 2026",
     title: "DuckDuckGo Lite browser home",
     features: [
       "The Scramjet browser now opens DuckDuckGo Lite by default, sends address-bar searches to Lite, and includes a Home button.",

@@ -22,7 +22,7 @@ interface BrowserTab {
   address: string;
 }
 
-const START_PAGE = "https://lite.duckduckgo.com/";
+const START_PAGE = "https://www.bing.com/";
 
 const scriptLoads = new Map<string, Promise<void>>();
 
@@ -53,12 +53,29 @@ function normalizeAddress(input: string): string {
     ? value
     : value.includes(".") && !/\s/.test(value)
       ? `https://${value}`
-    : `https://lite.duckduckgo.com/?q=${encodeURIComponent(value)}`;
+    : `https://www.bing.com/search?q=${encodeURIComponent(value)}`;
   const url = new URL(candidate);
   if (url.protocol !== "http:" && url.protocol !== "https:") {
     throw new Error("Only HTTP and HTTPS websites are supported");
   }
   return url.href;
+}
+
+function getFrameAddress(frame: Frame, href: string): string | null {
+  const currentUrl = new URL(
+    href,
+    frame.element.contentWindow?.location.href ?? window.location.href,
+  );
+  const framePrefix = new URL(frame.prefix, window.location.href);
+  const target =
+    currentUrl.origin === framePrefix.origin &&
+      currentUrl.pathname.startsWith(framePrefix.pathname)
+      ? decodeURIComponent(currentUrl.pathname.slice(framePrefix.pathname.length))
+      : currentUrl.href;
+  const targetUrl = new URL(target);
+  return targetUrl.protocol === "http:" || targetUrl.protocol === "https:"
+    ? targetUrl.href
+    : null;
 }
 
 export default function ScramjetBrowserPanel({ open }: ScramjetBrowserPanelProps) {
@@ -173,16 +190,11 @@ export default function ScramjetBrowserPanel({ open }: ScramjetBrowserPanelProps
     if (!frame) return;
 
     try {
-      const currentUrl = new URL(frame.element.contentWindow?.location.href ?? "");
-      const framePrefix = new URL(frame.prefix, window.location.href);
-      if (currentUrl.origin !== framePrefix.origin || !currentUrl.pathname.startsWith(framePrefix.pathname)) {
-        return;
-      }
-
-      const target = decodeURIComponent(currentUrl.pathname.slice(framePrefix.pathname.length));
-      const targetUrl = new URL(target);
-      if (targetUrl.protocol !== "http:" && targetUrl.protocol !== "https:") return;
-      const nextAddress = targetUrl.href;
+      const nextAddress = getFrameAddress(
+        frame,
+        frame.element.contentWindow?.location.href ?? "",
+      );
+      if (!nextAddress) return;
 
       setTabs((current) => {
         const tab = current.find((item) => item.id === tabId);
@@ -200,11 +212,11 @@ export default function ScramjetBrowserPanel({ open }: ScramjetBrowserPanelProps
   };
 
   useEffect(() => {
-    if (!ready) return;
+    if (!ready || !open) return;
     const syncActiveTab = () => syncTabAddress(activeTabId);
-    const intervalId = window.setInterval(syncActiveTab, 300);
+    const intervalId = window.setInterval(syncActiveTab, 500);
     return () => window.clearInterval(intervalId);
-  }, [activeTabId, ready]);
+  }, [activeTabId, open, ready]);
 
   const activateTab = (tab: BrowserTab) => {
     setActiveTabId(tab.id);
@@ -212,8 +224,8 @@ export default function ScramjetBrowserPanel({ open }: ScramjetBrowserPanelProps
     setError("");
   };
 
-  const createTab = () => {
-    const tab = { id: nextTabIdRef.current++, address: START_PAGE };
+  const createTab = (initialAddress = START_PAGE) => {
+    const tab = { id: nextTabIdRef.current++, address: initialAddress };
     setTabs((current) => [...current, tab]);
     activateTab(tab);
   };
@@ -259,6 +271,47 @@ export default function ScramjetBrowserPanel({ open }: ScramjetBrowserPanelProps
     } catch (navigationError) {
       setError(navigationError instanceof Error ? navigationError.message : "Invalid address");
     }
+  };
+
+  const handleFrameLoad = (tabId: number) => {
+    syncTabAddress(tabId);
+    const frame = frameRefs.current.get(tabId);
+    const pageDocument = frame?.element.contentDocument;
+    if (!frame || !pageDocument) return;
+
+    pageDocument.addEventListener(
+      "click",
+      (event) => {
+        if (event.defaultPrevented || event.button !== 0) return;
+
+        const anchor = (event.target as Element | null)?.closest("a[href]") as
+          | HTMLAnchorElement
+          | null;
+        const target = anchor?.target.toLowerCase();
+        const modifierRequestsTab =
+          event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
+        if (
+          !anchor ||
+          (!modifierRequestsTab &&
+            (!target ||
+              target === "_self" ||
+              target === "_parent" ||
+              target === "_top"))
+        ) {
+          return;
+        }
+
+        try {
+          const destination = getFrameAddress(frame, anchor.href);
+          if (!destination) return;
+          event.preventDefault();
+          createTab(destination);
+        } catch {
+          // Leave malformed or unsupported links to the page's normal handling.
+        }
+      },
+      true,
+    );
   };
 
   return (
@@ -308,7 +361,7 @@ export default function ScramjetBrowserPanel({ open }: ScramjetBrowserPanelProps
           aria-label="Open new browser tab"
           title="New tab"
           disabled={!ready}
-          onClick={createTab}
+          onClick={() => createTab()}
         >
           <Plus className="h-4 w-4" />
         </Button>
@@ -393,7 +446,7 @@ export default function ScramjetBrowserPanel({ open }: ScramjetBrowserPanelProps
           allow="autoplay; fullscreen; picture-in-picture; encrypted-media"
           allowFullScreen
           referrerPolicy="no-referrer"
-          onLoad={() => syncTabAddress(tab.id)}
+          onLoad={() => handleFrameLoad(tab.id)}
           hidden={activeTabId !== tab.id}
         />
       ))}
