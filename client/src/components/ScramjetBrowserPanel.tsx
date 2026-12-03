@@ -118,6 +118,29 @@ function getHttpAddress(value: string): string | null {
   return url.protocol === "http:" || url.protocol === "https:" ? url.href : null;
 }
 
+function waitForServiceWorkerControl(): Promise<ServiceWorker> {
+  const currentController = navigator.serviceWorker.controller;
+  if (currentController) return Promise.resolve(currentController);
+
+  return new Promise((resolve, reject) => {
+    const timeoutId = window.setTimeout(() => {
+      navigator.serviceWorker.removeEventListener("controllerchange", onControllerChange);
+      reject(new Error("The browser service worker did not take control."));
+    }, 10000);
+    const onControllerChange = () => {
+      const controller = navigator.serviceWorker.controller;
+      if (!controller) return;
+
+      window.clearTimeout(timeoutId);
+      navigator.serviceWorker.removeEventListener("controllerchange", onControllerChange);
+      resolve(controller);
+    };
+
+    navigator.serviceWorker.addEventListener("controllerchange", onControllerChange);
+    onControllerChange();
+  });
+}
+
 export default function ScramjetBrowserPanel({ open }: ScramjetBrowserPanelProps) {
   const iframeElementsRef = useRef(new Map<number, HTMLIFrameElement>());
   const frameRefs = useRef(new Map<number, BrowserFrame>());
@@ -178,12 +201,7 @@ export default function ScramjetBrowserPanel({ open }: ScramjetBrowserPanelProps
               scope: "/",
             });
             await navigator.serviceWorker.ready;
-            const serviceWorker =
-              navigator.serviceWorker.controller || registration.active;
-            if (!serviceWorker) {
-              throw new Error("The Scramjet service worker did not start.");
-            }
-            return serviceWorker;
+            return waitForServiceWorkerControl();
           })(),
           engine === "sj2"
             ? (async () => {
