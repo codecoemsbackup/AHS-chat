@@ -22,6 +22,7 @@ function PendingSuggestionCard({ suggestion }: { suggestion: PendingSuggestion }
     onSuccess: () => Promise.all([
       queryClient.invalidateQueries({ queryKey: ["/api/contribution-suggestions/pending"] }),
       queryClient.invalidateQueries({ queryKey: ["/api/contribution-suggestions/mine"] }),
+      queryClient.invalidateQueries({ queryKey: ["/api/suggestions/pending-count"] }),
     ]),
   });
 

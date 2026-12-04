@@ -1,7 +1,11 @@
 import { ArrowLeft, ArrowRight, ClipboardList, Lightbulb } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import PendingSuggestionBadge from "@/components/PendingSuggestionBadge";
+import { usePendingSuggestionCounts } from "@/hooks/usePendingSuggestionCounts";
 
 export default function ContributePage() {
+  const { counts, error } = usePendingSuggestionCounts();
+
   return (
     <main className="app-shell min-h-screen px-4 py-8 sm:px-8">
       <div className="mx-auto max-w-3xl space-y-8">
@@ -16,6 +20,11 @@ export default function ContributePage() {
           <h1 className="text-3xl font-bold sm:text-4xl">Contribute</h1>
           <p className="text-muted-foreground">Choose how you’d like to help improve AHS Chat.</p>
         </header>
+        {error && (
+          <p role="alert" className="text-sm text-destructive">
+            Couldn’t load pending suggestion counts.
+          </p>
+        )}
 
         <a
           href="/contribute/rules"
@@ -30,6 +39,7 @@ export default function ContributePage() {
               Share a rule idea for the owner to review.
             </span>
           </span>
+          <PendingSuggestionBadge count={counts?.ruleSuggestions ?? 0} />
           <ArrowRight className="h-5 w-5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-1" aria-hidden="true" />
         </a>
 
@@ -46,6 +56,7 @@ export default function ContributePage() {
               Suggest a feature or improvement for the owner to review.
             </span>
           </span>
+          <PendingSuggestionBadge count={counts?.contributionSuggestions ?? 0} />
           <ArrowRight className="h-5 w-5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-1" aria-hidden="true" />
         </a>
       </div>

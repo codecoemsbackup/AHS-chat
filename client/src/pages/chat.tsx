@@ -34,6 +34,7 @@ import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Badge } from "@/components/ui/badge";
 import { useAuth } from "@/hooks/useAuth";
+import { usePendingSuggestionCounts } from "@/hooks/usePendingSuggestionCounts";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { resolveGifAttachment } from "@/lib/gifs";
@@ -65,6 +66,7 @@ import PollCreateDialog from "@/components/PollCreateDialog";
 import UserAvatar from "@/components/UserAvatar";
 import CodeCoemsCrown from "@/components/CodeCoemsCrown";
 import TitanBotAvatar from "@/components/TitanBotAvatar";
+import PendingSuggestionBadge from "@/components/PendingSuggestionBadge";
 import AvatarCropDialog from "@/components/AvatarCropDialog";
 import ThemeToggle from "@/components/ThemeToggle";
 import BrandLogo from "@/components/BrandLogo";
@@ -236,6 +238,8 @@ function decodePathSegment(segment: string) {
 
 export default function ChatPage() {
   const { user, isLoading: authLoading } = useAuth();
+  const { counts: pendingSuggestionCounts, error: pendingSuggestionCountsError } =
+    usePendingSuggestionCounts();
   const currentUserId = user?.id ?? "";
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -767,6 +771,11 @@ export default function ChatPage() {
           query.queryKey[0].endsWith("/audit-logs"),
       });
     };
+    const handleSuggestionsCreated = () => {
+      void queryClient.invalidateQueries({
+        queryKey: ["/api/suggestions/pending-count"],
+      });
+    };
     const handleMemberStatus = ({
       userId,
       status,
@@ -923,6 +932,7 @@ export default function ChatPage() {
     socket.on("member:status", handleMemberStatus);
     socket.on("member:updated", handleMemberUpdated);
     socket.on("staff:audit-log", handleStaffAuditLog);
+    socket.on("suggestions:created", handleSuggestionsCreated);
     socket.on("channel:created", invalidateServer);
     socket.on("channel:updated", invalidateServer);
     socket.on("channel:deleted", invalidateServer);
@@ -945,6 +955,7 @@ export default function ChatPage() {
       socket.off("member:status", handleMemberStatus);
       socket.off("member:updated", handleMemberUpdated);
       socket.off("staff:audit-log", handleStaffAuditLog);
+      socket.off("suggestions:created", handleSuggestionsCreated);
       socket.off("channel:created", invalidateServer);
       socket.off("channel:updated", invalidateServer);
       socket.off("channel:deleted", invalidateServer);
@@ -2180,8 +2191,16 @@ export default function ChatPage() {
             data-testid="link-contribute"
           >
             <Lightbulb className="h-4 w-4" aria-hidden="true" />
-            Contribute to the website
+            <span>Contribute to the website</span>
+            {user.isOwner && (
+              <PendingSuggestionBadge count={pendingSuggestionCounts?.total ?? 0} />
+            )}
           </a>
+          {user.isOwner && pendingSuggestionCountsError && (
+            <p role="alert" className="mx-5 mt-1 text-[10px] text-destructive">
+              Couldn’t load pending suggestion counts.
+            </p>
+          )}
           <div className="px-4 pb-2 pt-5">
             <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground">
               <span>Text channels</span>

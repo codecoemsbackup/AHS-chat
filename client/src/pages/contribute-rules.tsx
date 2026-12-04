@@ -24,6 +24,7 @@ function PendingSuggestionCard({ suggestion }: { suggestion: PendingSuggestion }
       queryClient.invalidateQueries({ queryKey: ["/api/rule-suggestions/pending"] }),
       queryClient.invalidateQueries({ queryKey: ["/api/rule-suggestions/mine"] }),
       queryClient.invalidateQueries({ queryKey: ["/api/rules"] }),
+      queryClient.invalidateQueries({ queryKey: ["/api/suggestions/pending-count"] }),
     ]),
   });
 

@@ -228,6 +228,10 @@ export interface IStorage {
   getContributionSuggestionNotices(userId: string): Promise<ContributionSuggestion[]>;
   dismissContributionSuggestionNotice(userId: string, suggestionId: string): Promise<boolean>;
   getPendingContributionSuggestions(): Promise<Array<ContributionSuggestion & { username: string | null }>>;
+  getPendingSuggestionCounts(): Promise<{
+    ruleSuggestions: number;
+    contributionSuggestions: number;
+  }>;
   reviewContributionSuggestion(
     suggestionId: string,
     status: "approved" | "denied",
@@ -556,6 +560,24 @@ export class DatabaseStorage implements IStorage {
       .innerJoin(users, eq(users.id, contributionSuggestions.userId))
       .where(eq(contributionSuggestions.status, "pending"))
       .orderBy(asc(contributionSuggestions.createdAt));
+  }
+
+  async getPendingSuggestionCounts(): Promise<{
+    ruleSuggestions: number;
+    contributionSuggestions: number;
+  }> {
+    const [ruleResult, contributionResult] = await Promise.all([
+      db.select({ count: sql<number>`count(*)`.mapWith(Number) })
+        .from(ruleSuggestions)
+        .where(eq(ruleSuggestions.status, "pending")),
+      db.select({ count: sql<number>`count(*)`.mapWith(Number) })
+        .from(contributionSuggestions)
+        .where(eq(contributionSuggestions.status, "pending")),
+    ]);
+    return {
+      ruleSuggestions: ruleResult[0]?.count ?? 0,
+      contributionSuggestions: contributionResult[0]?.count ?? 0,
+    };
   }
 
   async reviewContributionSuggestion(

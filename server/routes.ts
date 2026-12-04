@@ -75,6 +75,7 @@ import { consumeAuthHandoff, createAuthHandoff } from "./authHandoff";
 
 const SERVER_ROOM = "server:main";
 const STAFF_ROOM = "server:main:staff";
+const OWNER_ROOM = "server:main:owners";
 const connectedUsers = new Map<string, string>();
 const MAX_BROWSER_WISP_CONNECTIONS_PER_USER = 3;
 const browserWispConnectionsByUserId = new Map<string, number>();
@@ -335,7 +336,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const actor = await activeUser(req, res, false);
       if (!actor) return;
       const parsed = createRuleSuggestionSchema.parse(req.body);
-      res.status(201).json(await storage.createRuleSuggestion(actor.id, parsed.suggestion));
+      const suggestion = await storage.createRuleSuggestion(actor.id, parsed.suggestion);
+      ioFor(app)?.to(OWNER_ROOM).emit("suggestions:created");
+      res.status(201).json(suggestion);
     } catch (error) {
       sendError(res, error, "Failed to submit rule suggestion");
     }
@@ -368,6 +371,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json(await storage.getPendingRuleSuggestions());
     } catch (error) {
       sendError(res, error, "Failed to fetch pending rule suggestions", 500);
+    }
+  });
+
+  app.get("/api/suggestions/pending-count", isAuthenticated, async (req: any, res: Response) => {
+    try {
+      const actor = await activeUser(req, res, false);
+      if (!actor) return;
+      if (!actor.isOwner) return res.status(403).json({ message: "Owner permission required" });
+      res.set("Cache-Control", "no-store");
+      const counts = await storage.getPendingSuggestionCounts();
+      res.json({
+        ...counts,
+        total: counts.ruleSuggestions + counts.contributionSuggestions,
+      });
+    } catch (error) {
+      sendError(res, error, "Failed to fetch pending suggestion counts", 500);
     }
   });
 
@@ -442,9 +461,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const actor = await activeUser(req, res, false);
       if (!actor) return;
       const parsed = createContributionSuggestionSchema.parse(req.body);
-      res.status(201).json(
-        await storage.createContributionSuggestion(actor.id, parsed.suggestion),
-      );
+      const suggestion = await storage.createContributionSuggestion(actor.id, parsed.suggestion);
+      ioFor(app)?.to(OWNER_ROOM).emit("suggestions:created");
+      res.status(201).json(suggestion);
     } catch (error) {
       sendError(res, error, "Failed to submit website suggestion");
     }
@@ -1931,6 +1950,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
           : undefined;
         if (updatedUser.isAdmin) targetSocket?.join(STAFF_ROOM);
         else targetSocket?.leave(STAFF_ROOM);
+        if (updatedUser.isOwner) targetSocket?.join(OWNER_ROOM);
+        else targetSocket?.leave(OWNER_ROOM);
         ioFor(app)?.to(SERVER_ROOM).emit("member:updated", publicUser(updatedUser));
         await recordStaffAuditLog(app, {
           action: "owner_permission_changed",
@@ -2427,6 +2448,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       socket.join(SERVER_ROOM);
       socket.join(`user:${userId}`);
       if (user.isAdmin) socket.join(STAFF_ROOM);
+      if (user.isOwner) socket.join(OWNER_ROOM);
       await storage.updateUserStatus(userId, "online");
       io.to(SERVER_ROOM).emit("member:status", { userId, status: "online" });
       socket.emit("connected", { userId });
