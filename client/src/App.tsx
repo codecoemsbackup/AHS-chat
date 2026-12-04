@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { Switch, Route } from "wouter";
 import { apiRequest, queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
@@ -16,16 +16,28 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { useAuth } from "@/hooks/useAuth";
-import LandingPage from "@/pages/landing";
-import ChatPage from "@/pages/chat";
-import ScramjetBrowserPage from "@/pages/scramjet-browser";
-import LoginPage from "@/pages/login";
-import SignupPage from "@/pages/signup";
-import FeaturesPage from "@/pages/features";
-import ContributePage from "@/pages/contribute";
-import ContributeRulesPage from "@/pages/contribute-rules";
-import ContributeSuggestionsPage from "@/pages/contribute-suggestions";
 import ContributionSuggestionNotices from "@/components/ContributionSuggestionNotices";
+
+const LandingPage = lazy(() => import("@/pages/landing"));
+const ChatPage = lazy(() => import("@/pages/chat"));
+const ScramjetBrowserPage = lazy(() => import("@/pages/scramjet-browser"));
+const LoginPage = lazy(() => import("@/pages/login"));
+const SignupPage = lazy(() => import("@/pages/signup"));
+const FeaturesPage = lazy(() => import("@/pages/features"));
+const ContributePage = lazy(() => import("@/pages/contribute"));
+const ContributeRulesPage = lazy(() => import("@/pages/contribute-rules"));
+const ContributeSuggestionsPage = lazy(() => import("@/pages/contribute-suggestions"));
+
+function PageLoading() {
+  return (
+    <div className="flex min-h-dvh items-center justify-center">
+      <div className="text-center space-y-3">
+        <div className="w-12 h-12 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto" />
+        <p className="text-muted-foreground">Loading...</p>
+      </div>
+    </div>
+  );
+}
 
 function Router() {
   const { isAuthenticated, isLoading } = useAuth();
@@ -147,7 +159,9 @@ function App() {
         <ContributionSuggestionNotices />
         <AnnouncementNotice />
         <RuleSuggestionNotices />
-        <Router />
+        <Suspense fallback={<PageLoading />}>
+          <Router />
+        </Suspense>
         <AlertDialog open={showRedirectNotice} onOpenChange={setShowRedirectNotice}>
           <AlertDialogContent>
             <AlertDialogHeader>
