@@ -155,6 +155,7 @@ export default function ScramjetBrowserPanel({ open }: ScramjetBrowserPanelProps
   const [ready, setReady] = useState(false);
   const [status, setStatus] = useState("Starting secure browser connection...");
   const [error, setError] = useState("");
+  const [errorDetails, setErrorDetails] = useState("");
 
   useEffect(() => {
     frameRefs.current.forEach((frame) => frame.dispose());
@@ -169,7 +170,9 @@ export default function ScramjetBrowserPanel({ open }: ScramjetBrowserPanelProps
     const initialize = async () => {
       setLoading(true);
       setError("");
+      setErrorDetails("");
       setStatus("Starting secure browser connection...");
+      let stage = "browser authorization";
       try {
         const tokenResponse = await fetch("/api/browser/wisp-token", {
           credentials: "include",
@@ -195,6 +198,7 @@ export default function ScramjetBrowserPanel({ open }: ScramjetBrowserPanelProps
         if (!("serviceWorker" in navigator)) {
           throw new Error("This browser does not support secure browser sessions.");
         }
+        stage = "service worker and engine startup";
         const [serviceWorker] = await Promise.all([
           (async () => {
             const registration = await navigator.serviceWorker.register("/sw.js", {
@@ -220,6 +224,7 @@ export default function ScramjetBrowserPanel({ open }: ScramjetBrowserPanelProps
         let runtime: BrowserRuntime;
 
         if (engine === "sj2") {
+          stage = "Scramjet v2 transport and controller startup";
           const [{ Controller }, { default: LibcurlClient }] = await Promise.all([
             import("@mercuryworkshop/scramjet-controller"),
             import("@mercuryworkshop/libcurl-transport"),
@@ -252,6 +257,7 @@ export default function ScramjetBrowserPanel({ open }: ScramjetBrowserPanelProps
             dispose() {},
           };
         } else {
+          stage = `${engine === "sj1" ? "Scramjet v1" : "Ultraviolet"} transport startup`;
           const { BareMuxConnection } = await import("@mercuryworkshop/bare-mux");
           const connection = new BareMuxConnection("/baremux/worker.js");
           await connection.setTransport("/epoxy/index.mjs", [{ wisp: wispUrl.href }]);
@@ -347,10 +353,17 @@ export default function ScramjetBrowserPanel({ open }: ScramjetBrowserPanelProps
         );
       } catch (initializationError) {
         if (!active) return;
-        setError(
+        const message =
           initializationError instanceof Error
             ? initializationError.message
-            : "Couldn't start Scramjet.",
+            : "Couldn't start the browser.";
+        setError(
+          `${stage}: ${message}`,
+        );
+        setErrorDetails(
+          initializationError instanceof Error
+            ? initializationError.stack || `${initializationError.name}: ${message}`
+            : String(initializationError),
         );
         setStatus("");
       } finally {
@@ -450,6 +463,7 @@ export default function ScramjetBrowserPanel({ open }: ScramjetBrowserPanelProps
   const navigateTo = (url: string) => {
     setAddress(url);
     setError("");
+    setErrorDetails("");
     activeFrame?.go(url);
     setTabs((current) =>
       current.map((tab) => tab.id === activeTabId ? { ...tab, address: url } : tab),
@@ -636,6 +650,12 @@ export default function ScramjetBrowserPanel({ open }: ScramjetBrowserPanelProps
       {error ? (
         <div role="alert" className="border-b border-destructive/30 bg-destructive/10 px-4 py-2 text-sm text-destructive">
           {error}
+          {errorDetails && (
+            <details className="mt-2 text-xs">
+              <summary className="cursor-pointer">Technical details</summary>
+              <pre className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap">{errorDetails}</pre>
+            </details>
+          )}
         </div>
       ) : status ? (
         <div aria-live="polite" className="border-b px-4 py-2 text-sm text-muted-foreground">
