@@ -3,7 +3,7 @@ import { Mic, MicOff, Phone, PhoneOff, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { getSocket } from "@/lib/socket";
 
-type VoiceRoomType = "channel" | "group";
+type VoiceRoomType = "channel" | "group" | "dm";
 
 interface VoicePeer {
   socketId: string;

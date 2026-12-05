@@ -10,6 +10,7 @@ import type {
 } from "@shared/schema";
 import ChatBubble from "@/components/ChatBubble";
 import CodeCoemsCrown from "@/components/CodeCoemsCrown";
+import VoiceChatRoom from "@/components/VoiceChatRoom";
 import MessageInput, { type GifResult } from "@/components/MessageInput";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -311,15 +312,18 @@ export default function DirectMessagePanel({
           </p>
         </div>
         {conversation.status === "accepted" && !isSelfConversation && (
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={onEditNickname}
-            aria-label={`Edit your nickname for ${conversation.peer.username || "friend"}`}
-            title="Edit your private friend nickname"
-          >
-            <Pencil className="h-4 w-4" />
-          </Button>
+          <>
+            <VoiceChatRoom roomType="dm" roomId={conversation.id} />
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={onEditNickname}
+              aria-label={`Edit your nickname for ${conversation.peer.username || "friend"}`}
+              title="Edit your private friend nickname"
+            >
+              <Pencil className="h-4 w-4" />
+            </Button>
+          </>
         )}
       </header>
 

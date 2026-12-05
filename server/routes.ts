@@ -1401,7 +1401,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         ? ioFor(app)?.sockets.sockets.get(removedSocketId)
         : undefined;
       const removedVoiceRoom = removedSocket?.data.voiceRoom as
-        | { roomType: "channel" | "group"; roomId: string }
+        | { roomType: "channel" | "group" | "dm"; roomId: string }
         | undefined;
       if (removedSocket && removedVoiceRoom?.roomType === "group" && removedVoiceRoom.roomId === groupChat.id) {
         endVoiceRoom(removedSocket, "You were removed from this group voice chat.");
@@ -1934,7 +1934,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         else targetSocket?.leave(STAFF_ROOM);
         if (!parsed.isAdmin && targetSocket) {
           const voiceRoom = targetSocket.data.voiceRoom as
-            | { roomType: "channel" | "group"; roomId: string }
+            | { roomType: "channel" | "group" | "dm"; roomId: string }
             | undefined;
           const voiceChannel = voiceRoom?.roomType === "channel"
             ? await storage.getChannel(voiceRoom.roomId)
@@ -1987,7 +1987,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         else targetSocket?.leave(STAFF_ROOM);
         if (!updatedUser.isAdmin && targetSocket) {
           const voiceRoom = targetSocket.data.voiceRoom as
-            | { roomType: "channel" | "group"; roomId: string }
+            | { roomType: "channel" | "group" | "dm"; roomId: string }
             | undefined;
           const voiceChannel = voiceRoom?.roomType === "channel"
             ? await storage.getChannel(voiceRoom.roomId)
@@ -2474,7 +2474,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   const leaveVoiceRoom = (socket: Socket) => {
     const voiceRoom = socket.data.voiceRoom as
-      | { roomKey: string; roomType: "channel" | "group"; roomId: string }
+      | { roomKey: string; roomType: "channel" | "group" | "dm"; roomId: string }
       | undefined;
     if (!voiceRoom) return;
     socket.to(voiceRoom.roomKey).emit("voice:peer-left", {
@@ -2487,7 +2487,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   };
   const endVoiceRoom = (socket: Socket, message: string) => {
     const voiceRoom = socket.data.voiceRoom as
-      | { roomType: "channel" | "group"; roomId: string }
+      | { roomType: "channel" | "group" | "dm"; roomId: string }
       | undefined;
     socket.emit("voice:error", { message, ...voiceRoom });
     leaveVoiceRoom(socket);
@@ -2543,7 +2543,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           typeof data !== "object" ||
           !("roomType" in data) ||
           !("roomId" in data) ||
-          (data.roomType !== "channel" && data.roomType !== "group") ||
+          (data.roomType !== "channel" && data.roomType !== "group" && data.roomType !== "dm") ||
           typeof data.roomId !== "string" ||
           !data.roomId ||
           data.roomId.length > 128
@@ -2561,6 +2561,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
           const groupChat = await storage.getGroupChat(roomId, userId);
           if (!groupChat) {
             emitJoinError("You are not a member of this group chat.");
+            return;
+          }
+        } else if (roomType === "dm") {
+          const conversation = await storage.getDmConversation(roomId, userId, user.isOwner);
+          if (
+            !conversation ||
+            conversation.status !== "accepted" ||
+            conversation.peer.id === userId
+          ) {
+            emitJoinError("You do not have access to this voice call.");
             return;
           }
         } else {
@@ -2606,7 +2616,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
     socket.on("voice:signal", (data: unknown) => {
       const currentRoom = socket.data.voiceRoom as
-        | { roomKey: string; roomType: "channel" | "group"; roomId: string }
+      | { roomKey: string; roomType: "channel" | "group" | "dm"; roomId: string }
         | undefined;
       if (!currentRoom || !data || typeof data !== "object") return;
       const signal = data as {
