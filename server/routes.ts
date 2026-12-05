@@ -1,6 +1,6 @@
 import express, { type Express, Response } from "express";
 import { createServer, type Server } from "http";
-import { Server as SocketServer } from "socket.io";
+import { Server as SocketServer, type Socket } from "socket.io";
 import passport from "passport";
 import { storage } from "./storage";
 import {
@@ -76,6 +76,7 @@ import { consumeAuthHandoff, createAuthHandoff } from "./authHandoff";
 const SERVER_ROOM = "server:main";
 const STAFF_ROOM = "server:main:staff";
 const OWNER_ROOM = "server:main:owners";
+const MAX_VOICE_ROOM_SIZE = 8;
 const connectedUsers = new Map<string, string>();
 const MAX_BROWSER_WISP_CONNECTIONS_PER_USER = 3;
 const browserWispConnectionsByUserId = new Map<string, number>();
@@ -1395,6 +1396,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
         req.params.memberId,
       );
       if (!updated) return res.status(404).json({ message: "Group chat not found" });
+      const removedSocketId = connectedUsers.get(req.params.memberId);
+      const removedSocket = removedSocketId
+        ? ioFor(app)?.sockets.sockets.get(removedSocketId)
+        : undefined;
+      const removedVoiceRoom = removedSocket?.data.voiceRoom as
+        | { roomType: "channel" | "group"; roomId: string }
+        | undefined;
+      if (removedSocket && removedVoiceRoom?.roomType === "group" && removedVoiceRoom.roomId === groupChat.id) {
+        endVoiceRoom(removedSocket, "You were removed from this group voice chat.");
+      }
       for (const member of groupChat.members) {
         ioFor(app)?.to(`user:${member.id}`).emit("group-chat:updated", {
           groupChatId: updated.id,
@@ -1508,6 +1519,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
         ioFor(app)?.to(`user:${member.id}`).emit("group-chat:updated", {
           groupChatId: groupChat.id,
         });
+      }
+      const voiceRoomKey = `voice:group:${groupChat.id}`;
+      const voiceRoom = ioFor(app)?.sockets.adapter.rooms.get(voiceRoomKey);
+      for (const socketId of Array.from(voiceRoom || [])) {
+        const voiceSocket = ioFor(app)?.sockets.sockets.get(socketId);
+        if (!voiceSocket) continue;
+        endVoiceRoom(voiceSocket, "This group chat was deleted.");
       }
       await recordStaffAuditLog(app, {
         action: "group_deleted",
@@ -1865,6 +1883,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "This staff channel cannot be deleted" });
       }
       await storage.deleteChannel(channel.id);
+      const voiceRoomKey = `voice:channel:${channel.id}`;
+      const voiceRoom = ioFor(app)?.sockets.adapter.rooms.get(voiceRoomKey);
+      for (const socketId of Array.from(voiceRoom || [])) {
+        const voiceSocket = ioFor(app)?.sockets.sockets.get(socketId);
+        if (voiceSocket) endVoiceRoom(voiceSocket, "This channel was deleted.");
+      }
       ioFor(app)?.to(SERVER_ROOM).emit("channel:deleted", { channelId: channel.id });
       await recordStaffAuditLog(app, {
         action: "channel_deleted",
@@ -1908,6 +1932,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
           : undefined;
         if (parsed.isAdmin) targetSocket?.join(STAFF_ROOM);
         else targetSocket?.leave(STAFF_ROOM);
+        if (!parsed.isAdmin && targetSocket) {
+          const voiceRoom = targetSocket.data.voiceRoom as
+            | { roomType: "channel" | "group"; roomId: string }
+            | undefined;
+          const voiceChannel = voiceRoom?.roomType === "channel"
+            ? await storage.getChannel(voiceRoom.roomId)
+            : undefined;
+          if (voiceChannel && isPrivateStaffChannel(voiceChannel.name)) {
+            endVoiceRoom(targetSocket, "Admin access is required for this voice room.");
+          }
+        }
         ioFor(app)?.to(SERVER_ROOM).emit("member:updated", publicUser(user));
         await recordStaffAuditLog(app, {
           action: "admin_permission_changed",
@@ -1950,6 +1985,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
           : undefined;
         if (updatedUser.isAdmin) targetSocket?.join(STAFF_ROOM);
         else targetSocket?.leave(STAFF_ROOM);
+        if (!updatedUser.isAdmin && targetSocket) {
+          const voiceRoom = targetSocket.data.voiceRoom as
+            | { roomType: "channel" | "group"; roomId: string }
+            | undefined;
+          const voiceChannel = voiceRoom?.roomType === "channel"
+            ? await storage.getChannel(voiceRoom.roomId)
+            : undefined;
+          if (voiceChannel && isPrivateStaffChannel(voiceChannel.name)) {
+            endVoiceRoom(targetSocket, "Admin access is required for this voice room.");
+          }
+        }
         if (updatedUser.isOwner) targetSocket?.join(OWNER_ROOM);
         else targetSocket?.leave(OWNER_ROOM);
         ioFor(app)?.to(SERVER_ROOM).emit("member:updated", publicUser(updatedUser));
@@ -2426,6 +2472,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
   }
   app.set("chatIo", io);
 
+  const leaveVoiceRoom = (socket: Socket) => {
+    const voiceRoom = socket.data.voiceRoom as
+      | { roomKey: string; roomType: "channel" | "group"; roomId: string }
+      | undefined;
+    if (!voiceRoom) return;
+    socket.to(voiceRoom.roomKey).emit("voice:peer-left", {
+      roomType: voiceRoom.roomType,
+      roomId: voiceRoom.roomId,
+      socketId: socket.id,
+    });
+    socket.leave(voiceRoom.roomKey);
+    delete socket.data.voiceRoom;
+  };
+  const endVoiceRoom = (socket: Socket, message: string) => {
+    const voiceRoom = socket.data.voiceRoom as
+      | { roomType: "channel" | "group"; roomId: string }
+      | undefined;
+    socket.emit("voice:error", { message, ...voiceRoom });
+    leaveVoiceRoom(socket);
+  };
+
   io.on("connection", (socket) => {
     socket.on("connection:ping", (acknowledge?: (response: { ok: true }) => void) => {
       acknowledge?.({ ok: true });
@@ -2452,6 +2519,142 @@ export async function registerRoutes(app: Express): Promise<Server> {
       await storage.updateUserStatus(userId, "online");
       io.to(SERVER_ROOM).emit("member:status", { userId, status: "online" });
       socket.emit("connected", { userId });
+    });
+
+    socket.on("voice:join", async (data: unknown) => {
+      try {
+        const userId = socket.data.userId;
+        const requestRoom = data && typeof data === "object"
+          ? {
+              roomType: "roomType" in data ? data.roomType : undefined,
+              roomId: "roomId" in data ? data.roomId : undefined,
+            }
+          : {};
+        const emitJoinError = (message: string) => socket.emit("voice:error", {
+          message,
+          ...requestRoom,
+        });
+        if (!userId || (await storage.isUserBanned(userId))) {
+          emitJoinError("Sign in again before joining voice.");
+          return;
+        }
+        if (
+          !data ||
+          typeof data !== "object" ||
+          !("roomType" in data) ||
+          !("roomId" in data) ||
+          (data.roomType !== "channel" && data.roomType !== "group") ||
+          typeof data.roomId !== "string" ||
+          !data.roomId ||
+          data.roomId.length > 128
+        ) {
+          emitJoinError("That voice room is not valid.");
+          return;
+        }
+        const { roomType, roomId } = data;
+        const user = await storage.getUser(userId);
+        if (!user) {
+          emitJoinError("Your account could not be verified.");
+          return;
+        }
+        if (roomType === "group") {
+          const groupChat = await storage.getGroupChat(roomId, userId);
+          if (!groupChat) {
+            emitJoinError("You are not a member of this group chat.");
+            return;
+          }
+        } else {
+          const channel = await storage.getChannel(roomId);
+          if (
+            !channel ||
+            channel.serverId !== "main" ||
+            (isPrivateStaffChannel(channel.name) && !user.isAdmin)
+          ) {
+            emitJoinError("You do not have access to this voice room.");
+            return;
+          }
+        }
+
+        leaveVoiceRoom(socket);
+        const roomKey = `voice:${roomType}:${roomId}`;
+        const existingSocketIds = Array.from(io.sockets.adapter.rooms.get(roomKey) || []);
+        if (existingSocketIds.length >= MAX_VOICE_ROOM_SIZE) {
+          emitJoinError(`This voice room is full (maximum ${MAX_VOICE_ROOM_SIZE} people).`);
+          return;
+        }
+        const displayName = user.displayName || user.username || user.firstName || "Member";
+        const peer = { socketId: socket.id, userId, displayName };
+        const peers = existingSocketIds.flatMap((socketId) => {
+          const peerSocket = io.sockets.sockets.get(socketId);
+          const peerInfo = peerSocket?.data.voiceUser as typeof peer | undefined;
+          return peerInfo ? [peerInfo] : [];
+        });
+        socket.data.voiceUser = peer;
+        socket.data.voiceRoom = { roomKey, roomType, roomId };
+        socket.join(roomKey);
+        socket.emit("voice:joined", { roomType, roomId, peers });
+        socket.to(roomKey).emit("voice:peer-joined", { roomType, roomId, peer });
+      } catch (error) {
+        console.error("Could not join voice room", error);
+        socket.emit("voice:error", {
+          message: "Could not join voice. Please try again.",
+        });
+      }
+    });
+
+    socket.on("voice:leave", () => leaveVoiceRoom(socket));
+
+    socket.on("voice:signal", (data: unknown) => {
+      const currentRoom = socket.data.voiceRoom as
+        | { roomKey: string; roomType: "channel" | "group"; roomId: string }
+        | undefined;
+      if (!currentRoom || !data || typeof data !== "object") return;
+      const signal = data as {
+        roomType?: unknown;
+        roomId?: unknown;
+        toSocketId?: unknown;
+        description?: unknown;
+        candidate?: unknown;
+      };
+      if (
+        signal.roomType !== currentRoom.roomType ||
+        signal.roomId !== currentRoom.roomId ||
+        typeof signal.toSocketId !== "string" ||
+        signal.toSocketId === socket.id
+      ) {
+        return;
+      }
+      const target = io.sockets.sockets.get(signal.toSocketId);
+      if (!target || !target.rooms.has(currentRoom.roomKey)) return;
+      if (signal.description && typeof signal.description === "object") {
+        const description = signal.description as { type?: unknown; sdp?: unknown };
+        if (
+          (description.type !== "offer" && description.type !== "answer") ||
+          typeof description.sdp !== "string" ||
+          description.sdp.length > 100_000
+        ) {
+          return;
+        }
+        target.emit("voice:signal", {
+          roomType: currentRoom.roomType,
+          roomId: currentRoom.roomId,
+          fromSocketId: socket.id,
+          from: socket.data.voiceUser,
+          description,
+        });
+        return;
+      }
+      if (signal.candidate && typeof signal.candidate === "object") {
+        const candidate = signal.candidate as { candidate?: unknown };
+        if (typeof candidate.candidate !== "string" || candidate.candidate.length > 4096) return;
+        target.emit("voice:signal", {
+          roomType: currentRoom.roomType,
+          roomId: currentRoom.roomId,
+          fromSocketId: socket.id,
+          from: socket.data.voiceUser,
+          candidate: signal.candidate,
+        });
+      }
     });
 
     socket.on("message:send", async (data: unknown) => {
@@ -2552,6 +2755,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     });
 
     socket.on("disconnect", async () => {
+      leaveVoiceRoom(socket);
       const userId = socket.data.userId;
       if (!userId || connectedUsers.get(userId) !== socket.id) return;
       connectedUsers.delete(userId);

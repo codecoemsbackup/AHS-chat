@@ -19,6 +19,7 @@ import type {
 } from "@shared/schema";
 import ChatBubble from "@/components/ChatBubble";
 import UserAvatar from "@/components/UserAvatar";
+import VoiceChatRoom from "@/components/VoiceChatRoom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -259,6 +260,7 @@ export default function GroupChatPanel({
             {groupChat.members.length} members
           </p>
         </div>
+        <VoiceChatRoom roomType="group" roomId={groupChat.id} />
         {isCreator && (
           <Button
             variant="ghost"

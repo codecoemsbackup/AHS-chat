@@ -67,6 +67,7 @@ import UserAvatar from "@/components/UserAvatar";
 import CodeCoemsCrown from "@/components/CodeCoemsCrown";
 import TitanBotAvatar from "@/components/TitanBotAvatar";
 import PendingSuggestionBadge from "@/components/PendingSuggestionBadge";
+import VoiceChatRoom from "@/components/VoiceChatRoom";
 import AvatarCropDialog from "@/components/AvatarCropDialog";
 import ThemeToggle from "@/components/ThemeToggle";
 import BrandLogo from "@/components/BrandLogo";
@@ -2444,6 +2445,9 @@ export default function ChatPage() {
                   <Users className="h-4 w-4" />
                   {members.filter((member) => !member.isBanned).length}
                 </div>
+                {!rulesChannelActive && !auditLogActive && (
+                  <VoiceChatRoom roomType="channel" roomId={activeChannel.id} />
+                )}
                 <Button
                   variant="ghost"
                   size="icon"
