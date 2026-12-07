@@ -250,6 +250,7 @@ export const channels = pgTable("channels", {
     .references(() => servers.id, { onDelete: "cascade" }),
   name: varchar("name").notNull(),
   description: text("description"),
+  type: varchar("channel_type").$type<"text" | "voice">().notNull().default("text"),
   position: integer("position").notNull().default(0),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
@@ -510,6 +511,7 @@ export const insertChannelSchema = createInsertSchema(channels).pick({
   serverId: true,
   name: true,
   description: true,
+  type: true,
 });
 
 export const insertServerMessageSchema = createInsertSchema(serverMessages)
@@ -662,6 +664,10 @@ export const updateAppearanceSchema = z.object({
 export const updateChannelSchema = z.object({
   name: z.string().trim().min(1).max(40).regex(/^[a-zA-Z0-9][a-zA-Z0-9-_ ]*$/),
   description: z.string().trim().max(120).optional(),
+});
+
+export const createChannelSchema = updateChannelSchema.extend({
+  type: z.enum(["text", "voice"]).default("text"),
 });
 
 export const updateAdminSchema = z.object({

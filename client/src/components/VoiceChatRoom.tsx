@@ -1,14 +1,35 @@
 import { useEffect, useRef, useState } from "react";
-import { Mic, MicOff, Phone, PhoneOff, Users } from "lucide-react";
+import {
+  Mic,
+  MicOff,
+  MonitorUp,
+  PhoneOff,
+  Users,
+  Video,
+  VideoOff,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { getSocket } from "@/lib/socket";
 
-type VoiceRoomType = "channel" | "group" | "dm";
+export type VoiceRoomType = "channel" | "group" | "dm";
 
 interface VoicePeer {
   socketId: string;
   userId: string;
   displayName: string;
+}
+
+interface VoiceSenders {
+  audio: RTCRtpSender;
+  camera: RTCRtpSender;
+  screen: RTCRtpSender;
+}
+
+interface RemoteVideo {
+  socketId: string;
+  displayName: string;
+  kind: "camera" | "screen";
+  stream: MediaStream;
 }
 
 interface VoiceSignal {
@@ -19,22 +40,60 @@ interface VoiceSignal {
 interface VoiceRoomProps {
   roomType: VoiceRoomType;
   roomId: string;
+  roomLabel: string;
+  autoJoin?: boolean;
+  onLeave?: () => void;
 }
 
 const ICE_SERVERS: RTCIceServer[] = [{ urls: "stun:stun.l.google.com:19302" }];
 
-export default function VoiceChatRoom({ roomType, roomId }: VoiceRoomProps) {
+function VideoPreview({ stream, label }: { stream: MediaStream; label: string }) {
+  const videoRef = useRef<HTMLVideoElement>(null);
+
+  useEffect(() => {
+    if (videoRef.current) videoRef.current.srcObject = stream;
+  }, [stream]);
+
+  return (
+    <video
+      ref={videoRef}
+      autoPlay
+      playsInline
+      muted
+      aria-label={label}
+      className="max-h-48 w-full rounded-md bg-black object-contain"
+    />
+  );
+}
+
+export default function VoiceChatRoom({
+  roomType,
+  roomId,
+  roomLabel,
+  autoJoin = false,
+  onLeave,
+}: VoiceRoomProps) {
   const [joining, setJoining] = useState(false);
   const [joined, setJoined] = useState(false);
   const [muted, setMuted] = useState(false);
+  const [socketConnected, setSocketConnected] = useState(getSocket().connected);
+  const [cameraStream, setCameraStream] = useState<MediaStream | null>(null);
+  const [screenStream, setScreenStream] = useState<MediaStream | null>(null);
   const [peers, setPeers] = useState<VoicePeer[]>([]);
+  const [remoteVideos, setRemoteVideos] = useState<RemoteVideo[]>([]);
   const [error, setError] = useState<string | null>(null);
   const localStreamRef = useRef<MediaStream | null>(null);
+  const cameraStreamRef = useRef<MediaStream | null>(null);
+  const screenStreamRef = useRef<MediaStream | null>(null);
   const connectionsRef = useRef(new Map<string, RTCPeerConnection>());
+  const sendersRef = useRef(new Map<string, VoiceSenders>());
+  const peersRef = useRef(new Map<string, VoicePeer>());
   const pendingCandidatesRef = useRef(new Map<string, RTCIceCandidateInit[]>());
   const audioElementsRef = useRef(new Map<string, HTMLAudioElement>());
   const creatingOffersRef = useRef(new Set<string>());
   const attemptRef = useRef(0);
+  const onLeaveRef = useRef(onLeave);
+  onLeaveRef.current = onLeave;
 
   const removePeer = (socketId: string) => {
     const connection = connectionsRef.current.get(socketId);
@@ -43,6 +102,8 @@ export default function VoiceChatRoom({ roomType, roomId }: VoiceRoomProps) {
       connection.close();
     }
     connectionsRef.current.delete(socketId);
+    sendersRef.current.delete(socketId);
+    peersRef.current.delete(socketId);
     pendingCandidatesRef.current.delete(socketId);
     creatingOffersRef.current.delete(socketId);
     const audio = audioElementsRef.current.get(socketId);
@@ -52,21 +113,58 @@ export default function VoiceChatRoom({ roomType, roomId }: VoiceRoomProps) {
       audioElementsRef.current.delete(socketId);
     }
     setPeers((current) => current.filter((peer) => peer.socketId !== socketId));
+    setRemoteVideos((current) => current.filter((video) => video.socketId !== socketId));
   };
 
   const closeConnections = () => {
     for (const socketId of Array.from(connectionsRef.current.keys())) removePeer(socketId);
     connectionsRef.current.clear();
+    sendersRef.current.clear();
+    peersRef.current.clear();
     setPeers([]);
+    setRemoteVideos([]);
+  };
+
+  const replaceTrack = async (
+    kind: "audio" | "camera" | "screen",
+    track: MediaStreamTrack | null,
+  ) => {
+    await Promise.all(
+      Array.from(sendersRef.current.values()).map((senders) =>
+        senders[kind].replaceTrack(track),
+      ),
+    );
+  };
+
+  const stopCamera = async () => {
+    cameraStreamRef.current?.getTracks().forEach((track) => track.stop());
+    cameraStreamRef.current = null;
+    setCameraStream(null);
+    await replaceTrack("camera", null);
+  };
+
+  const stopScreenShare = async () => {
+    screenStreamRef.current?.getTracks().forEach((track) => track.stop());
+    screenStreamRef.current = null;
+    setScreenStream(null);
+    await replaceTrack("screen", null);
   };
 
   const stopLocalStream = () => {
     localStreamRef.current?.getTracks().forEach((track) => track.stop());
     localStreamRef.current = null;
+    cameraStreamRef.current?.getTracks().forEach((track) => track.stop());
+    cameraStreamRef.current = null;
+    screenStreamRef.current?.getTracks().forEach((track) => track.stop());
+    screenStreamRef.current = null;
+    setCameraStream(null);
+    setScreenStream(null);
+    void replaceTrack("camera", null);
+    void replaceTrack("screen", null);
     setMuted(false);
   };
 
-  const leaveVoice = (notifyServer: boolean) => {
+  const leaveVoice = (notifyServer: boolean, clearRoom = false) => {
     attemptRef.current += 1;
     const socket = getSocket();
     if (notifyServer && socket.connected) socket.emit("voice:leave");
@@ -74,6 +172,7 @@ export default function VoiceChatRoom({ roomType, roomId }: VoiceRoomProps) {
     stopLocalStream();
     setJoining(false);
     setJoined(false);
+    if (clearRoom) onLeaveRef.current?.();
   };
 
   const addPeerConnection = (peer: VoicePeer): RTCPeerConnection => {
@@ -82,8 +181,19 @@ export default function VoiceChatRoom({ roomType, roomId }: VoiceRoomProps) {
 
     const connection = new RTCPeerConnection({ iceServers: ICE_SERVERS });
     connectionsRef.current.set(peer.socketId, connection);
-    const localStream = localStreamRef.current;
-    localStream?.getTracks().forEach((track) => connection.addTrack(track, localStream));
+    peersRef.current.set(peer.socketId, peer);
+    const audio = connection.addTransceiver("audio", { direction: "sendrecv" }).sender;
+    const camera = connection.addTransceiver("video", { direction: "sendrecv" }).sender;
+    const screen = connection.addTransceiver("video", { direction: "sendrecv" }).sender;
+    sendersRef.current.set(peer.socketId, { audio, camera, screen });
+    void Promise.all([
+      audio.replaceTrack(localStreamRef.current?.getAudioTracks()[0] || null),
+      camera.replaceTrack(cameraStreamRef.current?.getVideoTracks()[0] || null),
+      screen.replaceTrack(screenStreamRef.current?.getVideoTracks()[0] || null),
+    ]).catch((cause: unknown) => {
+      console.error("Could not attach voice media tracks", cause);
+      setError("Could not attach your microphone or camera to the call.");
+    });
     connection.onicecandidate = ({ candidate }) => {
       if (candidate) {
         getSocket().emit("voice:signal", {
@@ -94,9 +204,32 @@ export default function VoiceChatRoom({ roomType, roomId }: VoiceRoomProps) {
         });
       }
     };
-    connection.ontrack = ({ streams }) => {
-      const stream = streams[0];
-      if (!stream) return;
+    connection.ontrack = (event) => {
+      const peerInfo = peersRef.current.get(peer.socketId);
+      const stream = new MediaStream([event.track]);
+      if (event.track.kind === "video") {
+        const videoTransceivers = connection
+          .getTransceivers()
+          .filter((transceiver) => transceiver.receiver.track.kind === "video");
+        const remoteVideoKind = videoTransceivers[0] === event.transceiver
+          ? "camera"
+          : "screen";
+        setRemoteVideos((current) => [
+          ...current.filter(
+            (video) => video.socketId !== peer.socketId || video.kind !== remoteVideoKind,
+          ),
+          {
+            socketId: peer.socketId,
+            displayName: peerInfo?.displayName || peer.displayName,
+            kind: remoteVideoKind,
+            stream,
+          },
+        ]);
+        event.track.addEventListener("ended", () => {
+          setRemoteVideos((current) => current.filter((video) => video.stream !== stream));
+        }, { once: true });
+        return;
+      }
       let audio = audioElementsRef.current.get(peer.socketId);
       if (!audio) {
         audio = new Audio();
@@ -117,6 +250,7 @@ export default function VoiceChatRoom({ roomType, roomId }: VoiceRoomProps) {
   };
 
   const connectToPeer = async (peer: VoicePeer, shouldOffer: boolean) => {
+    peersRef.current.set(peer.socketId, peer);
     const connection = addPeerConnection(peer);
     setPeers((current) => current.some((item) => item.socketId === peer.socketId)
       ? current.map((item) => item.socketId === peer.socketId ? peer : item)
@@ -221,10 +355,14 @@ export default function VoiceChatRoom({ roomType, roomId }: VoiceRoomProps) {
       leaveVoice(false);
     };
     const handleDisconnect = () => {
+      setSocketConnected(false);
       leaveVoice(false);
       setError("Connection lost. Rejoin voice when you’re back online.");
     };
+    const handleConnect = () => setSocketConnected(true);
 
+    setSocketConnected(socket.connected);
+    socket.on("connect", handleConnect);
     socket.on("voice:joined", handleJoined);
     socket.on("voice:peer-joined", handlePeerJoined);
     socket.on("voice:peer-left", handlePeerLeft);
@@ -232,6 +370,7 @@ export default function VoiceChatRoom({ roomType, roomId }: VoiceRoomProps) {
     socket.on("voice:error", handleVoiceError);
     socket.on("disconnect", handleDisconnect);
     return () => {
+      socket.off("connect", handleConnect);
       socket.off("voice:joined", handleJoined);
       socket.off("voice:peer-joined", handlePeerJoined);
       socket.off("voice:peer-left", handlePeerLeft);
@@ -278,6 +417,10 @@ export default function VoiceChatRoom({ roomType, roomId }: VoiceRoomProps) {
     }
   };
 
+  useEffect(() => {
+    if (autoJoin) void joinVoice();
+  }, [autoJoin]);
+
   const toggleMute = () => {
     const track = localStreamRef.current?.getAudioTracks()[0];
     if (!track) return;
@@ -285,8 +428,95 @@ export default function VoiceChatRoom({ roomType, roomId }: VoiceRoomProps) {
     setMuted(!track.enabled);
   };
 
+  const toggleCamera = async () => {
+    if (cameraStreamRef.current) {
+      try {
+        await stopCamera();
+      } catch (cause) {
+        console.error("Could not turn off camera", cause);
+        setError("Could not turn off your camera.");
+      }
+      return;
+    }
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setError("Camera access is not available in this browser.");
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+      cameraStreamRef.current = stream;
+      setCameraStream(stream);
+      await replaceTrack("camera", stream.getVideoTracks()[0] || null);
+    } catch (cause) {
+      console.error("Could not turn on camera", cause);
+      setError(cause instanceof Error && cause.name === "NotAllowedError"
+        ? "Allow camera access in your browser to turn on your camera."
+        : "Could not access your camera.");
+    }
+  };
+
+  const toggleScreenShare = async () => {
+    if (screenStreamRef.current) {
+      try {
+        await stopScreenShare();
+      } catch (cause) {
+        console.error("Could not stop screen sharing", cause);
+        setError("Could not stop screen sharing.");
+      }
+      return;
+    }
+    if (!navigator.mediaDevices?.getDisplayMedia) {
+      setError("Screen sharing is not available in this browser.");
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+      const track = stream.getVideoTracks()[0];
+      if (!track) {
+        stream.getTracks().forEach((item) => item.stop());
+        setError("No screen or window was selected.");
+        return;
+      }
+      screenStreamRef.current = stream;
+      setScreenStream(stream);
+      track.addEventListener("ended", () => {
+        if (screenStreamRef.current === stream) void stopScreenShare();
+      }, { once: true });
+      await replaceTrack("screen", track);
+    } catch (cause) {
+      if (cause instanceof Error && cause.name === "NotAllowedError") return;
+      console.error("Could not start screen sharing", cause);
+      setError("Could not start screen sharing.");
+    }
+  };
+
   return (
-    <div className="relative flex shrink-0 items-center gap-1.5">
+    <div className="fixed bottom-4 right-4 z-50 flex max-h-[75vh] w-[min(26rem,calc(100vw-2rem))] flex-col gap-3 overflow-y-auto rounded-xl border border-border bg-background/95 p-3 shadow-xl backdrop-blur">
+      {remoteVideos.length > 0 && (
+        <div className="grid gap-2">
+          {remoteVideos.map((video) => (
+            <div key={`${video.socketId}:${video.kind}`} className="space-y-1">
+              <p className="text-xs text-muted-foreground">
+                {video.displayName} · {video.kind === "screen" ? "Screen" : "Camera"}
+              </p>
+              <VideoPreview stream={video.stream} label={`${video.displayName} ${video.kind}`} />
+            </div>
+          ))}
+        </div>
+      )}
+      {screenStream && (
+        <div className="space-y-1">
+          <p className="text-xs text-muted-foreground">Your screen share</p>
+          <VideoPreview stream={screenStream} label="Your screen share preview" />
+        </div>
+      )}
+      {cameraStream && !screenStream && (
+        <VideoPreview stream={cameraStream} label="Your camera preview" />
+      )}
+      <div className="flex items-center gap-1.5">
+      <span className="min-w-0 flex-1 truncate text-sm font-medium">
+        {joined ? `In voice · ${roomLabel}` : `Voice · ${roomLabel}`}
+      </span>
       {joined ? (
         <>
           <Button
@@ -301,26 +531,46 @@ export default function VoiceChatRoom({ roomType, roomId }: VoiceRoomProps) {
           </Button>
           <Button
             type="button"
+            variant={cameraStream ? "secondary" : "ghost"}
+            size="icon"
+            onClick={() => void toggleCamera()}
+            aria-label={cameraStream ? "Turn camera off" : "Turn camera on"}
+            title={cameraStream ? "Turn camera off" : "Turn camera on"}
+          >
+            {cameraStream ? <Video className="h-4 w-4" /> : <VideoOff className="h-4 w-4" />}
+          </Button>
+          <Button
+            type="button"
+            variant={screenStream ? "secondary" : "ghost"}
+            size="icon"
+            onClick={() => void toggleScreenShare()}
+            aria-label={screenStream ? "Stop screen sharing" : "Share your screen"}
+            title={screenStream ? "Stop screen sharing" : "Share your screen"}
+          >
+            <MonitorUp className="h-4 w-4" />
+          </Button>
+          <Button
+            type="button"
             variant="destructive"
             size="icon"
-            onClick={() => leaveVoice(true)}
+            onClick={() => leaveVoice(true, true)}
             aria-label="Leave voice chat"
             title="Leave voice chat"
           >
             <PhoneOff className="h-4 w-4" />
           </Button>
         </>
+      ) : joining ? (
+        <span className="text-xs text-muted-foreground">Joining...</span>
       ) : (
         <Button
           type="button"
           variant="outline"
           size="sm"
-          disabled={joining}
+          disabled={!socketConnected}
           onClick={() => void joinVoice()}
-          aria-label="Join voice chat"
         >
-          <Phone className="h-4 w-4" />
-          <span className="hidden sm:inline">{joining ? "Joining..." : "Join voice"}</span>
+          Retry voice
         </Button>
       )}
       {joined && (
@@ -341,6 +591,7 @@ export default function VoiceChatRoom({ roomType, roomId }: VoiceRoomProps) {
           {error}
         </span>
       )}
+      </div>
     </div>
   );
 }

@@ -19,7 +19,7 @@ import type {
 } from "@shared/schema";
 import ChatBubble from "@/components/ChatBubble";
 import UserAvatar from "@/components/UserAvatar";
-import VoiceChatRoom from "@/components/VoiceChatRoom";
+import VoiceJoinButton, { type VoiceRoomTarget } from "@/components/VoiceJoinButton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -52,6 +52,8 @@ interface GroupChatPanelProps {
   onOpenNavigation: () => void;
   onBack: () => void;
   onDeleted: () => void;
+  activeVoiceRoom: VoiceRoomTarget | null;
+  onJoinVoice: (target: VoiceRoomTarget) => void;
 }
 
 export default function GroupChatPanel({
@@ -61,6 +63,8 @@ export default function GroupChatPanel({
   onOpenNavigation,
   onBack,
   onDeleted,
+  activeVoiceRoom,
+  onJoinVoice,
 }: GroupChatPanelProps) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -260,7 +264,11 @@ export default function GroupChatPanel({
             {groupChat.members.length} members
           </p>
         </div>
-        <VoiceChatRoom roomType="group" roomId={groupChat.id} />
+        <VoiceJoinButton
+          target={{ roomType: "group", roomId: groupChat.id, roomLabel: groupChat.name }}
+          activeRoom={activeVoiceRoom}
+          onJoin={onJoinVoice}
+        />
         {isCreator && (
           <Button
             variant="ghost"

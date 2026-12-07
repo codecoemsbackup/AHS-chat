@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Crown,
   Hash,
+  Headphones,
   Megaphone,
   Pencil,
   Plus,
@@ -59,6 +60,7 @@ export default function ServerSettingsDialog({
   const [tab, setTab] = useState<"channels" | "members" | "announcement" | "rules" | "roles">("channels");
   const [channelName, setChannelName] = useState("");
   const [channelDescription, setChannelDescription] = useState("");
+  const [channelType, setChannelType] = useState<"text" | "voice">("text");
   const [editingChannel, setEditingChannel] = useState<string | null>(null);
   const [editingName, setEditingName] = useState("");
   const [editingDescription, setEditingDescription] = useState("");
@@ -99,11 +101,13 @@ export default function ServerSettingsDialog({
         apiRequest("/api/channels", "POST", {
           name: channelName.trim(),
           description: channelDescription.trim() || undefined,
+          type: channelType,
         }),
-      `#${channelName.trim()} is ready.`,
+      `${channelType === "voice" ? "Voice channel" : `#${channelName.trim()}`} is ready.`,
     );
     setChannelName("");
     setChannelDescription("");
+    setChannelType("text");
   };
 
   const saveChannel = async (channelId: string) => {
@@ -283,7 +287,7 @@ export default function ServerSettingsDialog({
                     Give your community another focused place to talk.
                   </p>
                 </div>
-                <div className="grid gap-3 sm:grid-cols-[1fr_1fr_auto]">
+                <div className="grid gap-3 sm:grid-cols-[1fr_1fr_1fr_auto]">
                   <div className="space-y-1">
                     <Label htmlFor="new-channel-name">Name</Label>
                     <Input
@@ -293,6 +297,18 @@ export default function ServerSettingsDialog({
                       onChange={(event) => setChannelName(event.target.value)}
                       maxLength={40}
                     />
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="new-channel-type">Type</Label>
+                    <select
+                      id="new-channel-type"
+                      value={channelType}
+                      onChange={(event) => setChannelType(event.target.value as "text" | "voice")}
+                      className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm"
+                    >
+                      <option value="text">Text</option>
+                      <option value="voice">Voice</option>
+                    </select>
                   </div>
                   <div className="space-y-1">
                     <Label htmlFor="new-channel-description">Description</Label>
@@ -338,9 +354,13 @@ export default function ServerSettingsDialog({
                       </div>
                     ) : (
                       <div className="flex items-center gap-3">
-                        <Hash className="h-4 w-4 text-muted-foreground" />
+                        {channel.type === "voice"
+                          ? <Headphones className="h-4 w-4 text-muted-foreground" />
+                          : <Hash className="h-4 w-4 text-muted-foreground" />}
                         <div className="min-w-0 flex-1">
-                          <p className="font-medium">#{channel.name}</p>
+                          <p className="font-medium">
+                            {channel.type === "voice" ? channel.name : `#${channel.name}`}
+                          </p>
                           {channel.description && (
                             <p className="text-sm text-muted-foreground truncate">{channel.description}</p>
                           )}

@@ -10,7 +10,7 @@ import type {
 } from "@shared/schema";
 import ChatBubble from "@/components/ChatBubble";
 import CodeCoemsCrown from "@/components/CodeCoemsCrown";
-import VoiceChatRoom from "@/components/VoiceChatRoom";
+import VoiceJoinButton, { type VoiceRoomTarget } from "@/components/VoiceJoinButton";
 import MessageInput, { type GifResult } from "@/components/MessageInput";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -29,6 +29,8 @@ interface DirectMessagePanelProps {
   onRespond: (accepted: boolean) => void;
   onCancelRequest: () => void;
   onEditNickname: () => void;
+  activeVoiceRoom: VoiceRoomTarget | null;
+  onJoinVoice: (target: VoiceRoomTarget) => void;
 }
 
 export default function DirectMessagePanel({
@@ -39,6 +41,8 @@ export default function DirectMessagePanel({
   onRespond,
   onCancelRequest,
   onEditNickname,
+  activeVoiceRoom,
+  onJoinVoice,
 }: DirectMessagePanelProps) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -313,7 +317,15 @@ export default function DirectMessagePanel({
         </div>
         {conversation.status === "accepted" && !isSelfConversation && (
           <>
-            <VoiceChatRoom roomType="dm" roomId={conversation.id} />
+            <VoiceJoinButton
+              target={{
+                roomType: "dm",
+                roomId: conversation.id,
+                roomLabel: peerName,
+              }}
+              activeRoom={activeVoiceRoom}
+              onJoin={onJoinVoice}
+            />
             <Button
               variant="ghost"
               size="icon"

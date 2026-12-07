@@ -271,11 +271,12 @@ export interface IStorage {
   updateProfileImage(userId: string, profileImageUrl: string): Promise<User>;
 
   ensureServer(): Promise<Server>;
+  ensureChannelTypeSchema(): Promise<void>;
   getChannels(): Promise<Channel[]>;
   getChannel(channelId: string): Promise<Channel | undefined>;
   getChannelForMessage(messageId: string): Promise<Channel | undefined>;
   getMessageForAudit(messageId: string): Promise<ServerMessage | undefined>;
-  createChannel(name: string, description?: string): Promise<Channel>;
+  createChannel(name: string, description?: string, type?: "text" | "voice"): Promise<Channel>;
   updateChannel(channelId: string, name: string, description?: string): Promise<Channel>;
   deleteChannel(channelId: string): Promise<void>;
   archiveOverflowingChannelMessages(): Promise<void>;
@@ -352,6 +353,11 @@ export interface IStorage {
 }
 
 export class DatabaseStorage implements IStorage {
+  async ensureChannelTypeSchema(): Promise<void> {
+    await db.execute(sql`ALTER TABLE channels
+      ADD COLUMN IF NOT EXISTS channel_type varchar NOT NULL DEFAULT 'text'`);
+  }
+
   async ensureCustomRolesSchema(): Promise<void> {
     await db.execute(sql`CREATE TABLE IF NOT EXISTS custom_roles (
       id varchar PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -1233,7 +1239,11 @@ export class DatabaseStorage implements IStorage {
     return undefined;
   }
 
-  async createChannel(name: string, description?: string): Promise<Channel> {
+  async createChannel(
+    name: string,
+    description?: string,
+    type: "text" | "voice" = "text",
+  ): Promise<Channel> {
     const reservedName = name.trim().toLowerCase();
     if (reservedName === "staff") {
       throw new Error("The staff channel is reserved");
@@ -1253,6 +1263,7 @@ export class DatabaseStorage implements IStorage {
         serverId: MAIN_SERVER_ID,
         name,
         description: description || null,
+        type,
         position: (existing[0]?.position ?? -1) + 1,
       })
       .returning();

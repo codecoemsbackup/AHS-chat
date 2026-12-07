@@ -71,6 +71,7 @@ app.use((req, res, next) => {
   await storage.ensurePollsSchema();
   await storage.ensureMessageReactionsSchema();
   await storage.ensureMessagePaginationIndexes();
+  await storage.ensureChannelTypeSchema();
   await storage.ensureServer();
   if (process.env.MESSAGE_ARCHIVE_DIR) {
     await storage.archiveOverflowingChannelMessages();

@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState }
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   Hash,
+  Headphones,
   StickyNote,
   ClipboardCheck,
   Megaphone,
@@ -68,6 +69,7 @@ import CodeCoemsCrown from "@/components/CodeCoemsCrown";
 import TitanBotAvatar from "@/components/TitanBotAvatar";
 import PendingSuggestionBadge from "@/components/PendingSuggestionBadge";
 import VoiceChatRoom from "@/components/VoiceChatRoom";
+import VoiceJoinButton, { type VoiceRoomTarget } from "@/components/VoiceJoinButton";
 import AvatarCropDialog from "@/components/AvatarCropDialog";
 import ThemeToggle from "@/components/ThemeToggle";
 import BrandLogo from "@/components/BrandLogo";
@@ -248,6 +250,7 @@ export default function ChatPage() {
   const [selectedChannelId, setSelectedChannelId] = useState<string | null>(null);
   const [selectedDmId, setSelectedDmId] = useState<string | null>(null);
   const [selectedGroupChatId, setSelectedGroupChatId] = useState<string | null>(null);
+  const [activeVoiceRoom, setActiveVoiceRoom] = useState<VoiceRoomTarget | null>(null);
   const [memberSearch, setMemberSearch] = useState("");
   const [selectedMember, setSelectedMember] = useState<ServerMember | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -279,6 +282,12 @@ export default function ChatPage() {
   const [channelUnread, setChannelUnread] = useState<Record<string, ChannelUnread>>({});
   const [dmUnreadCounts, setDmUnreadCounts] = useState<Record<string, number>>({});
   const [dmUnreadLoadedUserId, setDmUnreadLoadedUserId] = useState<string | null>(null);
+  const joinVoiceRoom = (target: VoiceRoomTarget) => setActiveVoiceRoom(target);
+  const clearVoiceRoom = (roomType: VoiceRoomTarget["roomType"], roomId: string) => {
+    setActiveVoiceRoom((current) =>
+      current?.roomType === roomType && current.roomId === roomId ? null : current,
+    );
+  };
   const openBrowserTab = (aboutBlank: boolean) => {
     try {
       const tab = openScramjetTab(aboutBlank);
@@ -384,10 +393,16 @@ export default function ChatPage() {
     });
   }, [channels]);
   const regularChannels = orderedChannels.filter(
-    (channel) => !isStaffChannel(channel.name) && !isAuditLogChannel(channel.name),
+    (channel) =>
+      channel.type === "text" &&
+      !isStaffChannel(channel.name) &&
+      !isAuditLogChannel(channel.name),
   );
+  const voiceChannels = orderedChannels.filter((channel) => channel.type === "voice");
   const staffChannels = orderedChannels.filter(
-    (channel) => isStaffChannel(channel.name) || isAuditLogChannel(channel.name),
+    (channel) =>
+      channel.type === "text" &&
+      (isStaffChannel(channel.name) || isAuditLogChannel(channel.name)),
   );
   const defaultChannel =
     channels.find((channel) => channel.name.trim().toLowerCase() === "general") || channels[0];
@@ -398,6 +413,7 @@ export default function ChatPage() {
     null;
   const viewedChannelId = selectedDmId || selectedGroupChatId ? null : activeChannelId;
   const activeChannel = channels.find((channel) => channel.id === activeChannelId);
+  const voiceChannelActive = activeChannel?.type === "voice";
   const adminOnlyChannel = !!activeChannel && isAdminOnlyChannel(activeChannel.name);
   const rulesChannelActive = !!activeChannel && isRulesChannel(activeChannel.name);
   const pollsChannel =
@@ -412,7 +428,7 @@ export default function ChatPage() {
     queryKey: activeChannelId
       ? [`/api/channels/${activeChannelId}/messages`]
       : ["/api/channels/none/messages"],
-    enabled: !!activeChannelId && !selectedDmId && !selectedGroupChatId && !auditLogActive && !rulesChannelActive,
+    enabled: !!activeChannelId && !voiceChannelActive && !selectedDmId && !selectedGroupChatId && !auditLogActive && !rulesChannelActive,
     staleTime: 0,
   });
   const messages = messagePage?.messages || [];
@@ -1476,7 +1492,9 @@ export default function ChatPage() {
       }`}
     >
       <span className="relative flex h-5 w-5 shrink-0 items-center justify-center">
-        {isRulesChannel(channel.name) ? (
+        {channel.type === "voice" ? (
+          <Headphones className="h-4 w-4" aria-hidden="true" />
+        ) : isRulesChannel(channel.name) ? (
           <ClipboardCheck className="h-4 w-4" aria-hidden="true" />
         ) : isAnnouncementsChannel(channel.name) ? (
           <Megaphone className="h-4 w-4" aria-hidden="true" />
@@ -1495,7 +1513,7 @@ export default function ChatPage() {
             aria-label="Admins only"
           />
         )}
-        {(channelUnread[channel.id]?.mentionCount || 0) > 0 ? (
+        {channel.type !== "voice" && (channelUnread[channel.id]?.mentionCount || 0) > 0 ? (
           <span
             className="absolute -right-2 -top-2 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-sidebar bg-red-600 px-1 text-[10px] font-bold leading-none text-white"
             aria-label={`${channelUnread[channel.id].mentionCount} unread mention${channelUnread[channel.id].mentionCount === 1 ? "" : "s"}`}
@@ -1504,7 +1522,7 @@ export default function ChatPage() {
               ? "99+"
               : channelUnread[channel.id].mentionCount}
           </span>
-        ) : (channelUnread[channel.id]?.messageCount || 0) > 0 ? (
+        ) : channel.type !== "voice" && (channelUnread[channel.id]?.messageCount || 0) > 0 ? (
           <span
             className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full border-2 border-sidebar bg-white"
             aria-label="Unread messages"
@@ -2230,6 +2248,53 @@ export default function ChatPage() {
                 </>
               )}
             </div>
+            <div className="mb-2 mt-5 flex items-center justify-between px-3 text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground">
+              <span>Voice channels</span>
+              <span className="font-normal normal-case tracking-normal">
+                {voiceChannels.length || ""}
+              </span>
+            </div>
+            <div className="space-y-1">
+              {voiceChannels.map((channel) => (
+                <div
+                  key={channel.id}
+                  className={`flex items-center rounded-md ${
+                    activeChannelId === channel.id ? "bg-sidebar-accent/70" : ""
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLocation(getChannelPath(channel));
+                      setMobileNavigationOpen(false);
+                    }}
+                    data-active={activeChannelId === channel.id}
+                    className={`channel-nav-item flex min-w-0 flex-1 items-center gap-2 px-3 text-left text-sm font-medium ${
+                      activeChannelId === channel.id
+                        ? "font-semibold"
+                        : "text-muted-foreground hover:bg-sidebar-accent/65 hover:text-sidebar-accent-foreground"
+                    }`}
+                  >
+                    <Headphones className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span className="truncate">{channel.name}</span>
+                  </button>
+                  <VoiceJoinButton
+                    target={{
+                      roomType: "channel",
+                      roomId: channel.id,
+                      roomLabel: channel.name,
+                    }}
+                    activeRoom={activeVoiceRoom}
+                    onJoin={joinVoiceRoom}
+                  />
+                </div>
+              ))}
+              {!voiceChannels.length && (
+                <p className="px-3 py-2 text-xs text-muted-foreground">
+                  An admin can add voice channels in Server settings.
+                </p>
+              )}
+            </div>
             <div className="mb-2 mt-6 flex items-center justify-between px-3 text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground">
               <span>Group chats</span>
               <button
@@ -2349,6 +2414,8 @@ export default function ChatPage() {
               groupChat={selectedGroupChat}
               currentUserId={user.id}
               acceptedFriends={friends}
+              activeVoiceRoom={activeVoiceRoom}
+              onJoinVoice={joinVoiceRoom}
               onOpenNavigation={() => setMobileNavigationOpen(true)}
               onBack={() => {
                 if (defaultChannel) setLocation(getChannelPath(defaultChannel));
@@ -2380,6 +2447,8 @@ export default function ChatPage() {
             <DirectMessagePanel
               conversation={selectedDm}
               currentUserId={user.id}
+              activeVoiceRoom={activeVoiceRoom}
+              onJoinVoice={joinVoiceRoom}
               onOpenNavigation={() => setMobileNavigationOpen(true)}
               onBack={() => {
                 if (defaultChannel) setLocation(getChannelPath(defaultChannel));
@@ -2404,7 +2473,9 @@ export default function ChatPage() {
                   <Menu className="h-5 w-5" />
                 </Button>
                 <span className="relative flex h-6 w-6 shrink-0 items-center justify-center">
-                  {isRulesChannel(activeChannel.name) ? (
+                  {activeChannel.type === "voice" ? (
+                    <Headphones className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
+                  ) : isRulesChannel(activeChannel.name) ? (
                     <ClipboardCheck
                       className="h-5 w-5 text-muted-foreground"
                       aria-hidden="true"
@@ -2445,8 +2516,16 @@ export default function ChatPage() {
                   <Users className="h-4 w-4" />
                   {members.filter((member) => !member.isBanned).length}
                 </div>
-                {!rulesChannelActive && !auditLogActive && (
-                  <VoiceChatRoom roomType="channel" roomId={activeChannel.id} />
+                {activeChannel.type === "voice" && (
+                  <VoiceJoinButton
+                    target={{
+                      roomType: "channel",
+                      roomId: activeChannel.id,
+                      roomLabel: activeChannel.name,
+                    }}
+                    activeRoom={activeVoiceRoom}
+                    onJoin={joinVoiceRoom}
+                  />
                 )}
                 <Button
                   variant="ghost"
@@ -2466,6 +2545,28 @@ export default function ChatPage() {
                 </Button>
               </header>
 
+              {activeChannel.type === "voice" ? (
+                <section className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
+                  <div className="flex h-16 w-16 items-center justify-center rounded-full bg-primary/10">
+                    <Headphones className="h-8 w-8 text-primary" aria-hidden="true" />
+                  </div>
+                  <div className="space-y-1">
+                    <h2 className="text-xl font-semibold">{activeChannel.name}</h2>
+                    <p className="max-w-md text-sm text-muted-foreground">
+                      {activeChannel.description || "Join to talk, share your screen, or turn on your camera."}
+                    </p>
+                  </div>
+                  <VoiceJoinButton
+                    target={{
+                      roomType: "channel",
+                      roomId: activeChannel.id,
+                      roomLabel: activeChannel.name,
+                    }}
+                    activeRoom={activeVoiceRoom}
+                    onJoin={joinVoiceRoom}
+                  />
+                </section>
+              ) : <>
               <ScrollArea
                 ref={channelScrollAreaRef}
                 className="chat-content min-h-0 flex-1 px-3 py-4 sm:px-8 sm:py-6"
@@ -2730,6 +2831,7 @@ export default function ChatPage() {
                     : `Only admins can post in #${activeChannel.name}.`}
                 </div>
               )}
+              </>}
             </>
           ) : (
             <div className="flex flex-1 items-center justify-center text-center">
@@ -2866,6 +2968,16 @@ export default function ChatPage() {
           </ScrollArea>
         </aside>
       </div>
+      {activeVoiceRoom && (
+        <VoiceChatRoom
+          key={`${activeVoiceRoom.roomType}:${activeVoiceRoom.roomId}`}
+          roomType={activeVoiceRoom.roomType}
+          roomId={activeVoiceRoom.roomId}
+          roomLabel={activeVoiceRoom.roomLabel}
+          autoJoin
+          onLeave={() => clearVoiceRoom(activeVoiceRoom.roomType, activeVoiceRoom.roomId)}
+        />
+      )}
     </>
   );
 }

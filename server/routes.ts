@@ -20,6 +20,7 @@ import {
   insertDmMessageSchema,
   sendTitanBotMessageSchema,
   createDmConversationSchema,
+  createChannelSchema,
   createGroupChatSchema,
   updateGroupChatSchema,
   updateGroupChatMemberSchema,
@@ -1798,18 +1799,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const actor = await adminUser(req, res);
       if (!actor) return;
-      const parsed = updateChannelSchema.parse(req.body);
+      const parsed = createChannelSchema.parse(req.body);
       if (isStaffChannel(parsed.name) || isAuditLogChannel(parsed.name)) {
         return res.status(400).json({ message: "This staff channel name is reserved" });
       }
-      const channel = await storage.createChannel(parsed.name, parsed.description);
+      const channel = await storage.createChannel(parsed.name, parsed.description, parsed.type);
       ioFor(app)?.to(SERVER_ROOM).emit("channel:created", channel);
       await recordStaffAuditLog(app, {
         action: "channel_created",
         actorId: actor.id,
         actorName: actor.username || actor.firstName || "Member",
-        summary: `created #${channel.name}`,
-        details: `Description: ${channel.description || "(none)"}`,
+        summary: `created ${channel.type === "voice" ? "voice channel" : `#${channel.name}`}`,
+        details: `Type: ${channel.type}\nDescription: ${channel.description || "(none)"}`,
         targetId: channel.id,
         targetName: channel.name,
         channelId: channel.id,
@@ -2208,9 +2209,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         if (
           !channel ||
           channel.serverId !== "main" ||
+          channel.type !== "text" ||
           (isPrivateStaffChannel(channel.name) && !actor.isAdmin)
         ) {
-          return res.status(404).json({ message: "Channel not found" });
+          return res.status(404).json({ message: "Text channel not found" });
         }
         res.json(
           await storage.getChannelMessages(
@@ -2578,6 +2580,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           if (
             !channel ||
             channel.serverId !== "main" ||
+            channel.type !== "voice" ||
             (isPrivateStaffChannel(channel.name) && !user.isAdmin)
           ) {
             emitJoinError("You do not have access to this voice room.");
@@ -2674,6 +2677,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const parsed = insertServerMessageSchema.parse(data);
         const channel = await storage.getChannel(parsed.channelId);
         if (!channel || channel.serverId !== "main") return;
+        if (channel.type !== "text") {
+          socket.emit("message:error", { error: "Voice channels do not support text messages" });
+          return;
+        }
         const sender = await storage.getUser(userId);
         if (isAuditLogChannel(channel.name)) {
           socket.emit("message:error", { error: "The audit log channel is read-only" });
@@ -2748,7 +2755,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const userId = socket.data.userId;
       if (!userId) return;
       const channel = await storage.getChannel(channelId);
-      if (!channel || (isPrivateStaffChannel(channel.name) && !socket.rooms.has(STAFF_ROOM))) return;
+      if (!channel || channel.type !== "text" || (isPrivateStaffChannel(channel.name) && !socket.rooms.has(STAFF_ROOM))) return;
       if (isAuditLogChannel(channel.name)) return;
       const room = isPrivateStaffChannel(channel.name) ? STAFF_ROOM : SERVER_ROOM;
       socket.to(room).emit("member:typing", { userId, channelId, typing: true });
@@ -2758,7 +2765,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const userId = socket.data.userId;
       if (!userId) return;
       const channel = await storage.getChannel(channelId);
-      if (!channel || (isPrivateStaffChannel(channel.name) && !socket.rooms.has(STAFF_ROOM))) return;
+      if (!channel || channel.type !== "text" || (isPrivateStaffChannel(channel.name) && !socket.rooms.has(STAFF_ROOM))) return;
       if (isAuditLogChannel(channel.name)) return;
       const room = isPrivateStaffChannel(channel.name) ? STAFF_ROOM : SERVER_ROOM;
       socket.to(room).emit("member:typing", { userId, channelId, typing: false });

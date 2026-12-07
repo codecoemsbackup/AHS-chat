@@ -1,5 +1,13 @@
 export const releases = [
   {
+    date: "December 7, 2026",
+    title: "Voice channels, cameras, and screen sharing",
+    features: [
+      "Admins can create dedicated voice channels. Calls stay connected when you navigate to another chat until you explicitly leave.",
+      "Voice calls include microphone mute, camera, and screen-sharing controls. Soundboards are not included.",
+    ],
+  },
+  {
     date: "December 3, 2026",
     title: "Game proxy performance",
     features: [
