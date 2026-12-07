@@ -5,6 +5,7 @@ export const releases = [
     features: [
       "Admins can create dedicated voice channels. Calls stay connected when you navigate to another chat until you explicitly leave.",
       "Voice calls include microphone mute, camera, and screen-sharing controls. Soundboards are not included.",
+      "TURN server settings can be supplied for networks that block direct peer-to-peer connections.",
     ],
   },
   {

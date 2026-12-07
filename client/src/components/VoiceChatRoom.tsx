@@ -7,6 +7,7 @@ import {
   Users,
   Video,
   VideoOff,
+  Volume2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { getSocket } from "@/lib/socket";
@@ -45,7 +46,18 @@ interface VoiceRoomProps {
   onLeave?: () => void;
 }
 
-const ICE_SERVERS: RTCIceServer[] = [{ urls: "stun:stun.l.google.com:19302" }];
+const ICE_SERVERS: RTCIceServer[] = [
+  { urls: "stun:stun.l.google.com:19302" },
+  ...(import.meta.env.VITE_TURN_URL &&
+  import.meta.env.VITE_TURN_USERNAME &&
+  import.meta.env.VITE_TURN_CREDENTIAL
+    ? [{
+        urls: import.meta.env.VITE_TURN_URL,
+        username: import.meta.env.VITE_TURN_USERNAME,
+        credential: import.meta.env.VITE_TURN_CREDENTIAL,
+      }]
+    : []),
+];
 
 function VideoPreview({ stream, label }: { stream: MediaStream; label: string }) {
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -76,6 +88,7 @@ export default function VoiceChatRoom({
   const [joining, setJoining] = useState(false);
   const [joined, setJoined] = useState(false);
   const [muted, setMuted] = useState(false);
+  const [audioPlaybackBlocked, setAudioPlaybackBlocked] = useState(false);
   const [socketConnected, setSocketConnected] = useState(getSocket().connected);
   const [cameraStream, setCameraStream] = useState<MediaStream | null>(null);
   const [screenStream, setScreenStream] = useState<MediaStream | null>(null);
@@ -87,6 +100,7 @@ export default function VoiceChatRoom({
   const screenStreamRef = useRef<MediaStream | null>(null);
   const connectionsRef = useRef(new Map<string, RTCPeerConnection>());
   const sendersRef = useRef(new Map<string, VoiceSenders>());
+  const senderSetupRef = useRef(new Map<string, Promise<void>>());
   const peersRef = useRef(new Map<string, VoicePeer>());
   const pendingCandidatesRef = useRef(new Map<string, RTCIceCandidateInit[]>());
   const audioElementsRef = useRef(new Map<string, HTMLAudioElement>());
@@ -103,6 +117,7 @@ export default function VoiceChatRoom({
     }
     connectionsRef.current.delete(socketId);
     sendersRef.current.delete(socketId);
+    senderSetupRef.current.delete(socketId);
     peersRef.current.delete(socketId);
     pendingCandidatesRef.current.delete(socketId);
     creatingOffersRef.current.delete(socketId);
@@ -186,14 +201,16 @@ export default function VoiceChatRoom({
     const camera = connection.addTransceiver("video", { direction: "sendrecv" }).sender;
     const screen = connection.addTransceiver("video", { direction: "sendrecv" }).sender;
     sendersRef.current.set(peer.socketId, { audio, camera, screen });
-    void Promise.all([
+    const senderSetup = Promise.all([
       audio.replaceTrack(localStreamRef.current?.getAudioTracks()[0] || null),
       camera.replaceTrack(cameraStreamRef.current?.getVideoTracks()[0] || null),
       screen.replaceTrack(screenStreamRef.current?.getVideoTracks()[0] || null),
-    ]).catch((cause: unknown) => {
+    ]).then(() => undefined).catch((cause: unknown) => {
       console.error("Could not attach voice media tracks", cause);
       setError("Could not attach your microphone or camera to the call.");
+      throw cause;
     });
+    senderSetupRef.current.set(peer.socketId, senderSetup);
     connection.onicecandidate = ({ candidate }) => {
       if (candidate) {
         getSocket().emit("voice:signal", {
@@ -238,8 +255,15 @@ export default function VoiceChatRoom({
       }
       audio.srcObject = stream;
       void audio.play().catch(() => {
-        setError("Audio playback was blocked. Check this site’s sound permissions.");
+        setAudioPlaybackBlocked(true);
       });
+    };
+    connection.oniceconnectionstatechange = () => {
+      if (connection.iceConnectionState === "failed") {
+        setError(
+          `Could not connect to ${peer.displayName}. Configure a TURN relay for networks that block direct connections.`,
+        );
+      }
     };
     connection.onconnectionstatechange = () => {
       if (connection.connectionState === "failed" || connection.connectionState === "closed") {
@@ -252,6 +276,7 @@ export default function VoiceChatRoom({
   const connectToPeer = async (peer: VoicePeer, shouldOffer: boolean) => {
     peersRef.current.set(peer.socketId, peer);
     const connection = addPeerConnection(peer);
+    await senderSetupRef.current.get(peer.socketId);
     setPeers((current) => current.some((item) => item.socketId === peer.socketId)
       ? current.map((item) => item.socketId === peer.socketId ? peer : item)
       : [...current, peer]);
@@ -314,6 +339,7 @@ export default function VoiceChatRoom({
       if (!inThisRoom(event)) return;
       try {
         const connection = addPeerConnection(event.from);
+        await senderSetupRef.current.get(event.fromSocketId);
         setPeers((current) => current.some((peer) => peer.socketId === event.fromSocketId)
           ? current
           : [...current, event.from]);
@@ -428,6 +454,15 @@ export default function VoiceChatRoom({
     setMuted(!track.enabled);
   };
 
+  const enableRemoteAudio = async () => {
+    const results = await Promise.all(
+      Array.from(audioElementsRef.current.values(), (audio) =>
+        audio.play().then(() => true, () => false),
+      ),
+    );
+    setAudioPlaybackBlocked(results.some((played) => !played));
+  };
+
   const toggleCamera = async () => {
     if (cameraStreamRef.current) {
       try {
@@ -519,6 +554,17 @@ export default function VoiceChatRoom({
       </span>
       {joined ? (
         <>
+          {audioPlaybackBlocked && (
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => void enableRemoteAudio()}
+            >
+              <Volume2 className="mr-1 h-4 w-4" />
+              Enable audio
+            </Button>
+          )}
           <Button
             type="button"
             variant="ghost"
@@ -580,7 +626,7 @@ export default function VoiceChatRoom({
           aria-label={`You and ${peers.length} other ${peers.length === 1 ? "person" : "people"} in voice`}
         >
           <Users className="mr-1 inline h-3.5 w-3.5" aria-hidden="true" />
-          {peers.length + 1} in voice
+        {peers.length ? `${peers.length + 1} in voice` : "Waiting for others"}
         </span>
       )}
       {error && (

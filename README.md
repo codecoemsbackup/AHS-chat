@@ -24,7 +24,7 @@ The Contribute page also links to `/contribute/suggestions`, where signed-in mem
 
 Owners can create custom member roles in Server settings under Roles, set each role's display color, and assign roles to members. Custom roles are labels only and do not grant permissions.
 
-Admins can create dedicated voice channels from Server settings. Members can join voice, mute, turn on their camera, or share a screen; the call stays connected while navigating elsewhere in chat until they choose Leave. Voice rooms support up to eight people and do not include soundboards.
+Admins can create dedicated voice channels from Server settings. Members can join voice, mute, turn on their camera, or share a screen; the call stays connected while navigating elsewhere in chat until they choose Leave. Voice rooms support up to eight people and do not include soundboards. Calls use peer-to-peer WebRTC with STUN by default; some networks require TURN relay support. Configure `VITE_TURN_URL`, `VITE_TURN_USERNAME`, and `VITE_TURN_CREDENTIAL` as build environment variables to use a TURN server. These values are included in the client bundle, so use short-lived TURN credentials where possible.
 
 The app stays on the host you opened, including `https://ahs-chat.onrender.com` and `https://ahs-chat-2d9a.onrender.com`. Sign-in cookies are host-specific. For Google sign-in on a deployment with a different host, set `GOOGLE_CALLBACK_URL` to that deployment's `/api/auth/google/callback` URL and add it to the Google OAuth client's authorized redirect URIs.
 
