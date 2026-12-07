@@ -146,10 +146,10 @@ export const releases = [
   },
   {
     date: "November 29, 2026",
-    title: "Main website redirect",
+    title: "Multi-domain support",
     features: [
-      "Visiting another host redirects to https://ahs-chat.onrender.com; if you are signed in on a compatible deployment, you are automatically signed in on the main website using a short-lived, single-use handoff.",
-      "The old ahs-chat-2d9a.onrender.com site does not transfer sign-ins and displays a notice to sign up on the main website.",
+      "AHS Chat stays on the domain you opened instead of redirecting to another website.",
+      "Sign-in cookies are host-specific; configure each deployment's Google OAuth callback URL separately.",
     ],
   },
   {
@@ -210,10 +210,10 @@ export const releases = [
   },
   {
     date: "November 23, 2026",
-    title: "Account and redirect updates",
+    title: "Account updates",
     features: [
       "Sign in with either your username or your email address.",
-      "The old website now redirects to the new site. Accounts did not carry over, so returning users need to sign up again.",
+      "The previous website now stays on its own domain instead of redirecting to the newer site.",
       "The landing page now shows the full feature list and a direct sign-up link.",
     ],
   },
