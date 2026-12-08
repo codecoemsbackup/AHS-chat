@@ -1,9 +1,7 @@
 importScripts("/controller/controller.sw.js");
-importScripts("/sj1/scramjet.all.js");
-importScripts("/ultraviolet/uv.bundle.js", "/uv.config.js", "/ultraviolet/uv.sw.js");
 
-const scramjetV1 = new self.$scramjetLoadWorker().ScramjetServiceWorker();
-const ultraviolet = new UVServiceWorker();
+let scramjetV1;
+let ultraviolet;
 
 self.addEventListener("fetch", (event) => {
   if (self.$scramjetController.shouldRoute(event)) {
@@ -12,12 +10,22 @@ self.addEventListener("fetch", (event) => {
   }
 
   const requestUrl = new URL(event.request.url);
-  if (ultraviolet.route(event)) {
-    event.respondWith(ultraviolet.fetch(event));
+  if (requestUrl.origin !== self.location.origin) return;
+
+  if (requestUrl.pathname.startsWith("/uv/")) {
+    if (!ultraviolet) {
+      importScripts("/ultraviolet/uv.bundle.js", "/uv.config.js", "/ultraviolet/uv.sw.js");
+      ultraviolet = new UVServiceWorker();
+    }
+    if (ultraviolet.route(event)) event.respondWith(ultraviolet.fetch(event));
     return;
   }
 
-  if (requestUrl.origin === self.location.origin && requestUrl.pathname.startsWith("/sj1/")) {
+  if (requestUrl.pathname.startsWith("/sj1/")) {
+    if (!scramjetV1) {
+      importScripts("/sj1/scramjet.all.js");
+      scramjetV1 = new self.$scramjetLoadWorker().ScramjetServiceWorker();
+    }
     event.respondWith(
       (async () => {
         await scramjetV1.loadConfig();

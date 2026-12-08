@@ -203,6 +203,7 @@ export default function ScramjetBrowserPanel({ open }: ScramjetBrowserPanelProps
           (async () => {
             const registration = await navigator.serviceWorker.register("/sw.js", {
               scope: "/",
+              updateViaCache: "none",
             });
             await navigator.serviceWorker.ready;
             return waitForServiceWorkerControl();
