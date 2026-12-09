@@ -1,5 +1,5 @@
 import { lazy, Suspense } from "react";
-import { Switch, Route } from "wouter";
+import { Redirect, Switch, Route } from "wouter";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
@@ -47,6 +47,9 @@ function Router() {
     return <FeaturesPage />;
   }
   const pathname = window.location.pathname.replace(/\/+$/, "") || "/";
+  if (!isAuthenticated && /^\/(?:server|dm|dms)(?:\/|$)/.test(pathname)) {
+    return <Redirect to="/" />;
+  }
   if (pathname === "/contribute/suggestions") {
     return <ContributeSuggestionsPage />;
   }
