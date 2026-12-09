@@ -7,6 +7,14 @@ export default function ScramjetBrowserPage() {
   const allowNavigationRef = useRef(false);
 
   useEffect(() => {
+    const previousTitle = document.title;
+    document.title = "AHS-chat";
+    return () => {
+      document.title = previousTitle;
+    };
+  }, []);
+
+  useEffect(() => {
     if (window.top !== window.self) return;
     const warnBeforeClose = (event: BeforeUnloadEvent) => {
       if (allowNavigationRef.current) return;
@@ -41,7 +49,7 @@ export default function ScramjetBrowserPage() {
             <ArrowLeft className="h-4 w-4" />
           </a>
         </Button>
-        <h1 className="text-sm font-semibold">Scramjet browser</h1>
+        <h1 className="text-sm font-semibold">AHS-chat</h1>
       </header>
       <ScramjetBrowserPanel open />
     </main>

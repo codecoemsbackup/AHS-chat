@@ -119,12 +119,12 @@ function openScramjetTab(aboutBlank: boolean): Window {
 
   tab.opener = null;
   if (aboutBlank) {
-    tab.document.title = "Scramjet browser";
+    tab.document.title = "AHS-chat";
     tab.document.documentElement.style.cssText = "height:100%;margin:0";
     tab.document.body.style.cssText = "height:100%;margin:0;overflow:hidden";
     const frame = tab.document.createElement("iframe");
     frame.src = new URL("/browser", window.location.href).href;
-    frame.title = "AHS Chat Scramjet browser";
+    frame.title = "AHS-chat";
     frame.allow = "autoplay; fullscreen; picture-in-picture; encrypted-media";
     frame.allowFullscreen = true;
     frame.referrerPolicy = "no-referrer";
@@ -1798,13 +1798,13 @@ export default function ChatPage() {
         <DialogContent className="flex h-[calc(100dvh-1rem)] max-h-none w-[calc(100vw-1rem)] max-w-none flex-col gap-0 overflow-hidden p-0">
           <DialogHeader className="border-b px-4 py-3 pr-16">
             <div className="flex items-center justify-between gap-4">
-              <DialogTitle>Scramjet browser</DialogTitle>
+              <DialogTitle>AHS-chat</DialogTitle>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button
                     variant="ghost"
                     size="icon"
-                    aria-label="Open Scramjet browser in a new tab"
+                    aria-label="Open AHS-chat in a new tab"
                     title="Open in new tab"
                   >
                     <ExternalLink className="h-4 w-4" />
@@ -1822,9 +1822,7 @@ export default function ChatPage() {
                 </DropdownMenuContent>
               </DropdownMenu>
             </div>
-            <DialogDescription>
-              Browse with the AHS Chat-hosted Scramjet proxy. Only signed-in members can connect.
-            </DialogDescription>
+            <DialogDescription className="sr-only">AHS-chat</DialogDescription>
           </DialogHeader>
           <ScramjetBrowserPanel open={scramjetOpen} />
         </DialogContent>
@@ -2101,8 +2099,8 @@ export default function ChatPage() {
                 variant="ghost"
                 size="icon"
                 onClick={() => setScramjetOpen(true)}
-                aria-label="Open Scramjet browser"
-                title="Scramjet browser"
+                aria-label="Open AHS-chat"
+                title="AHS-chat"
                 data-testid="button-scramjet-browser"
               >
                 <Globe2 className="h-4 w-4" />

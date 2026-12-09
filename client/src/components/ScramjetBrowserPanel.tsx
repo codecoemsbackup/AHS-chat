@@ -57,7 +57,7 @@ interface BrowserRuntime {
   dispose(): void;
 }
 
-const START_PAGE = "https://www.bing.com/";
+const START_PAGE = "https://duckduckgo.com/";
 
 const scriptLoads = new Map<string, Promise<void>>();
 
@@ -88,7 +88,7 @@ function normalizeAddress(input: string): string {
     ? value
     : value.includes(".") && !/\s/.test(value)
       ? `https://${value}`
-    : `https://www.bing.com/search?q=${encodeURIComponent(value)}`;
+    : `https://duckduckgo.com/?q=${encodeURIComponent(value)}`;
   const url = new URL(candidate);
   if (url.protocol !== "http:" && url.protocol !== "https:") {
     throw new Error("Only HTTP and HTTPS websites are supported");
@@ -347,11 +347,7 @@ export default function ScramjetBrowserPanel({ open }: ScramjetBrowserPanelProps
         }
         runtimeRef.current = runtime;
         setReady(true);
-        setStatus(
-          `Connected with ${
-            engine === "uv" ? "Ultraviolet" : engine === "sj1" ? "Scramjet v1" : "Scramjet v2"
-          }.`,
-        );
+        setStatus("");
       } catch (initializationError) {
         if (!active) return;
         const message =
@@ -587,8 +583,8 @@ export default function ScramjetBrowserPanel({ open }: ScramjetBrowserPanelProps
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="uv">Ultraviolet</SelectItem>
-            <SelectItem value="sj1">Scramjet v1</SelectItem>
-            <SelectItem value="sj2">Scramjet v2</SelectItem>
+            <SelectItem value="sj1">SJ1</SelectItem>
+            <SelectItem value="sj2">SJ2</SelectItem>
           </SelectContent>
         </Select>
         <Button
@@ -671,7 +667,7 @@ export default function ScramjetBrowserPanel({ open }: ScramjetBrowserPanelProps
             if (element) iframeElementsRef.current.set(tab.id, element);
             else iframeElementsRef.current.delete(tab.id);
           }}
-          title={`Scramjet tab: ${tab.address}`}
+          title={`AHS-chat tab: ${tab.address}`}
           className="min-h-0 w-full flex-1 border-0 bg-white"
           allow="autoplay; fullscreen; picture-in-picture; encrypted-media; gamepad; pointer-lock"
           allowFullScreen
