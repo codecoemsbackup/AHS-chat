@@ -1,9 +1,9 @@
 export const releases = [
   {
     date: "December 9, 2026",
-    title: "DuckDuckGo default search",
+    title: "DuckDuckGo Lite default search",
     features: [
-      "The browser opens DuckDuckGo by default and sends address-bar searches to DuckDuckGo.",
+      "The browser opens DuckDuckGo Lite by default and sends address-bar searches to DuckDuckGo Lite.",
     ],
   },
   {
