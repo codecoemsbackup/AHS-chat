@@ -57,7 +57,7 @@ interface BrowserRuntime {
   dispose(): void;
 }
 
-const START_PAGE = "https://lite.duckduckgo.com/";
+const START_PAGE = "https://www.bing.com/";
 
 const scriptLoads = new Map<string, Promise<void>>();
 
@@ -201,7 +201,7 @@ export default function ScramjetBrowserPanel({ open }: ScramjetBrowserPanelProps
         stage = "service worker and engine startup";
         const [serviceWorker] = await Promise.all([
           (async () => {
-            const registration = await navigator.serviceWorker.register("/sw.js", {
+            await navigator.serviceWorker.register("/sw.js", {
               scope: "/",
               updateViaCache: "none",
             });
@@ -354,9 +354,7 @@ export default function ScramjetBrowserPanel({ open }: ScramjetBrowserPanelProps
           initializationError instanceof Error
             ? initializationError.message
             : "Couldn't start the browser.";
-        setError(
-          `${stage}: ${message}`,
-        );
+        setError(`${stage}: ${message}`);
         setErrorDetails(
           initializationError instanceof Error
             ? initializationError.stack || `${initializationError.name}: ${message}`
