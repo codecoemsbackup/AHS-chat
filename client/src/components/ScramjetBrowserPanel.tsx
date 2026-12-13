@@ -33,6 +33,7 @@ declare global {
 
 interface ScramjetBrowserPanelProps {
   open: boolean;
+  startAddress?: string;
 }
 
 interface BrowserTab {
@@ -141,15 +142,18 @@ function waitForServiceWorkerControl(): Promise<ServiceWorker> {
   });
 }
 
-export default function ScramjetBrowserPanel({ open }: ScramjetBrowserPanelProps) {
+export default function ScramjetBrowserPanel({
+  open,
+  startAddress = START_PAGE,
+}: ScramjetBrowserPanelProps) {
   const iframeElementsRef = useRef(new Map<number, HTMLIFrameElement>());
   const frameRefs = useRef(new Map<number, BrowserFrame>());
   const addressInputRef = useRef<HTMLInputElement>(null);
   const runtimeRef = useRef<BrowserRuntime | null>(null);
   const nextTabIdRef = useRef(2);
-  const [tabs, setTabs] = useState<BrowserTab[]>([{ id: 1, address: START_PAGE }]);
+  const [tabs, setTabs] = useState<BrowserTab[]>([{ id: 1, address: startAddress }]);
   const [activeTabId, setActiveTabId] = useState(1);
-  const [address, setAddress] = useState(START_PAGE);
+  const [address, setAddress] = useState(startAddress);
   const [engine, setEngine] = useState<BrowserEngine>("sj2");
   const [loading, setLoading] = useState(false);
   const [ready, setReady] = useState(false);
@@ -429,7 +433,7 @@ export default function ScramjetBrowserPanel({ open }: ScramjetBrowserPanelProps
     setError("");
   };
 
-  const createTab = (initialAddress = START_PAGE) => {
+  const createTab = (initialAddress = startAddress) => {
     const tab = { id: nextTabIdRef.current++, address: initialAddress };
     setTabs((current) => [...current, tab]);
     activateTab(tab);
@@ -443,7 +447,7 @@ export default function ScramjetBrowserPanel({ open }: ScramjetBrowserPanelProps
 
     const remaining = tabs.filter((tab) => tab.id !== tabId);
     if (remaining.length === 0) {
-      const replacement = { id: nextTabIdRef.current++, address: START_PAGE };
+      const replacement = { id: nextTabIdRef.current++, address: startAddress };
       setTabs([replacement]);
       activateTab(replacement);
       return;
@@ -592,7 +596,7 @@ export default function ScramjetBrowserPanel({ open }: ScramjetBrowserPanelProps
           aria-label="Go to home page"
           title="Home"
           disabled={!ready}
-          onClick={() => navigateTo(START_PAGE)}
+          onClick={() => navigateTo(startAddress)}
         >
           <Home className="h-4 w-4" />
         </Button>

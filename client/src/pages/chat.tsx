@@ -111,6 +111,7 @@ interface ServerData {
 const ADMIN_ONLY_CHANNELS = new Set(["announcements", "polls", "staff", "audit-log"]);
 const MESSAGE_PAGE_SIZE = 30;
 const TITAN_BOT_ID = "titan-bot";
+const DEFAULT_BROWSER_ADDRESS = "https://lite.duckduckgo.com/";
 const TitanBotPanel = lazy(() => import("@/components/TitanBotPanel"));
 
 function openScramjetTab(aboutBlank: boolean): Window {
@@ -256,6 +257,7 @@ export default function ChatPage() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [appearanceOpen, setAppearanceOpen] = useState(false);
   const [scramjetOpen, setScramjetOpen] = useState(false);
+  const [browserStartAddress, setBrowserStartAddress] = useState(DEFAULT_BROWSER_ADDRESS);
   const [groupChatCreateOpen, setGroupChatCreateOpen] = useState(false);
   const [groupChatName, setGroupChatName] = useState("");
   const [groupChatMemberIds, setGroupChatMemberIds] = useState<string[]>([]);
@@ -1824,7 +1826,11 @@ export default function ChatPage() {
             </div>
             <DialogDescription className="sr-only">AHS-chat</DialogDescription>
           </DialogHeader>
-          <ScramjetBrowserPanel open={scramjetOpen} />
+          <ScramjetBrowserPanel
+            key={browserStartAddress}
+            open={scramjetOpen}
+            startAddress={browserStartAddress}
+          />
         </DialogContent>
       </Dialog>
       <PollCreateDialog
@@ -2098,7 +2104,10 @@ export default function ChatPage() {
               <Button
                 variant="ghost"
                 size="icon"
-                onClick={() => setScramjetOpen(true)}
+                onClick={() => {
+                  setBrowserStartAddress(DEFAULT_BROWSER_ADDRESS);
+                  setScramjetOpen(true);
+                }}
                 aria-label="Open AHS-chat"
                 title="AHS-chat"
                 data-testid="button-scramjet-browser"
@@ -2359,6 +2368,20 @@ export default function ChatPage() {
                 >
                   <StickyNote className="h-4 w-4 shrink-0" />
                   <span className="truncate">Open your private notes</span>
+                </button>
+              )}
+              {user.isOwner && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBrowserStartAddress("https://discord.com/app");
+                    setScramjetOpen(true);
+                    setMobileNavigationOpen(false);
+                  }}
+                  className="channel-nav-item flex w-full items-center gap-2 px-3 text-left text-sm font-medium text-muted-foreground hover:bg-sidebar-accent/70 hover:text-sidebar-accent-foreground"
+                >
+                  <MessageSquare className="h-4 w-4 shrink-0" />
+                  <span className="truncate">Discord</span>
                 </button>
               )}
             </div>
