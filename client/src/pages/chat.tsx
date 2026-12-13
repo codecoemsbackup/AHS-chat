@@ -111,7 +111,6 @@ interface ServerData {
 const ADMIN_ONLY_CHANNELS = new Set(["announcements", "polls", "staff", "audit-log"]);
 const MESSAGE_PAGE_SIZE = 30;
 const TITAN_BOT_ID = "titan-bot";
-const DEFAULT_BROWSER_ADDRESS = "https://lite.duckduckgo.com/";
 const TitanBotPanel = lazy(() => import("@/components/TitanBotPanel"));
 
 function openScramjetTab(aboutBlank: boolean): Window {
@@ -257,7 +256,7 @@ export default function ChatPage() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [appearanceOpen, setAppearanceOpen] = useState(false);
   const [scramjetOpen, setScramjetOpen] = useState(false);
-  const [browserStartAddress, setBrowserStartAddress] = useState(DEFAULT_BROWSER_ADDRESS);
+  const [discordOpen, setDiscordOpen] = useState(false);
   const [groupChatCreateOpen, setGroupChatCreateOpen] = useState(false);
   const [groupChatName, setGroupChatName] = useState("");
   const [groupChatMemberIds, setGroupChatMemberIds] = useState<string[]>([]);
@@ -1826,10 +1825,30 @@ export default function ChatPage() {
             </div>
             <DialogDescription className="sr-only">AHS-chat</DialogDescription>
           </DialogHeader>
-          <ScramjetBrowserPanel
-            key={browserStartAddress}
-            open={scramjetOpen}
-            startAddress={browserStartAddress}
+          <ScramjetBrowserPanel open={scramjetOpen} />
+        </DialogContent>
+      </Dialog>
+      <Dialog open={discordOpen} onOpenChange={setDiscordOpen}>
+        <DialogContent className="flex h-[calc(100dvh-1rem)] max-h-none w-[calc(100vw-1rem)] max-w-none flex-col gap-0 overflow-hidden p-0">
+          <DialogHeader className="border-b px-4 py-3 pr-16">
+            <DialogTitle>Discord</DialogTitle>
+            <DialogDescription>
+              <a
+                href="https://discord.com/app"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline underline-offset-2"
+              >
+                Open Discord in a new tab
+              </a>
+            </DialogDescription>
+          </DialogHeader>
+          <iframe
+            src="https://discord.com/app"
+            title="Discord"
+            className="min-h-0 w-full flex-1 border-0 bg-background"
+            allow="clipboard-read; clipboard-write; fullscreen"
+            allowFullScreen
           />
         </DialogContent>
       </Dialog>
@@ -2104,10 +2123,7 @@ export default function ChatPage() {
               <Button
                 variant="ghost"
                 size="icon"
-                onClick={() => {
-                  setBrowserStartAddress(DEFAULT_BROWSER_ADDRESS);
-                  setScramjetOpen(true);
-                }}
+                onClick={() => setScramjetOpen(true)}
                 aria-label="Open AHS-chat"
                 title="AHS-chat"
                 data-testid="button-scramjet-browser"
@@ -2374,8 +2390,7 @@ export default function ChatPage() {
                 <button
                   type="button"
                   onClick={() => {
-                    setBrowserStartAddress("https://discord.com/app");
-                    setScramjetOpen(true);
+                    setDiscordOpen(true);
                     setMobileNavigationOpen(false);
                   }}
                   className="channel-nav-item flex w-full items-center gap-2 px-3 text-left text-sm font-medium text-muted-foreground hover:bg-sidebar-accent/70 hover:text-sidebar-accent-foreground"

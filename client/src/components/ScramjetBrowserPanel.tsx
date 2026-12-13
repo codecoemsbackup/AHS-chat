@@ -33,7 +33,6 @@ declare global {
 
 interface ScramjetBrowserPanelProps {
   open: boolean;
-  startAddress?: string;
 }
 
 interface BrowserTab {
@@ -142,18 +141,15 @@ function waitForServiceWorkerControl(): Promise<ServiceWorker> {
   });
 }
 
-export default function ScramjetBrowserPanel({
-  open,
-  startAddress = START_PAGE,
-}: ScramjetBrowserPanelProps) {
+export default function ScramjetBrowserPanel({ open }: ScramjetBrowserPanelProps) {
   const iframeElementsRef = useRef(new Map<number, HTMLIFrameElement>());
   const frameRefs = useRef(new Map<number, BrowserFrame>());
   const addressInputRef = useRef<HTMLInputElement>(null);
   const runtimeRef = useRef<BrowserRuntime | null>(null);
   const nextTabIdRef = useRef(2);
-  const [tabs, setTabs] = useState<BrowserTab[]>([{ id: 1, address: startAddress }]);
+  const [tabs, setTabs] = useState<BrowserTab[]>([{ id: 1, address: START_PAGE }]);
   const [activeTabId, setActiveTabId] = useState(1);
-  const [address, setAddress] = useState(startAddress);
+  const [address, setAddress] = useState(START_PAGE);
   const [engine, setEngine] = useState<BrowserEngine>("sj2");
   const [loading, setLoading] = useState(false);
   const [ready, setReady] = useState(false);
@@ -433,7 +429,7 @@ export default function ScramjetBrowserPanel({
     setError("");
   };
 
-  const createTab = (initialAddress = startAddress) => {
+  const createTab = (initialAddress = START_PAGE) => {
     const tab = { id: nextTabIdRef.current++, address: initialAddress };
     setTabs((current) => [...current, tab]);
     activateTab(tab);
@@ -447,7 +443,7 @@ export default function ScramjetBrowserPanel({
 
     const remaining = tabs.filter((tab) => tab.id !== tabId);
     if (remaining.length === 0) {
-      const replacement = { id: nextTabIdRef.current++, address: startAddress };
+      const replacement = { id: nextTabIdRef.current++, address: START_PAGE };
       setTabs([replacement]);
       activateTab(replacement);
       return;
@@ -596,7 +592,7 @@ export default function ScramjetBrowserPanel({
           aria-label="Go to home page"
           title="Home"
           disabled={!ready}
-          onClick={() => navigateTo(startAddress)}
+          onClick={() => navigateTo(START_PAGE)}
         >
           <Home className="h-4 w-4" />
         </Button>
