@@ -1,12 +1,5 @@
 export const releases = [
   {
-    date: "December 13, 2026",
-    title: "Proxy recovery after screen sleep",
-    features: [
-      "The active proxy page reloads after the device or browser has been inactive for a while, helping it recover network requests when you return.",
-    ],
-  },
-  {
     date: "December 9, 2026",
     title: "DuckDuckGo Lite default search",
     features: [

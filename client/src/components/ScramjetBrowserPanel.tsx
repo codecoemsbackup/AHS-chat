@@ -147,8 +147,6 @@ export default function ScramjetBrowserPanel({ open }: ScramjetBrowserPanelProps
   const addressInputRef = useRef<HTMLInputElement>(null);
   const runtimeRef = useRef<BrowserRuntime | null>(null);
   const nextTabIdRef = useRef(2);
-  const lastBrowserActivityRef = useRef(performance.now());
-  const lastRecoveryRef = useRef(0);
   const [tabs, setTabs] = useState<BrowserTab[]>([{ id: 1, address: START_PAGE }]);
   const [activeTabId, setActiveTabId] = useState(1);
   const [address, setAddress] = useState(START_PAGE);
@@ -392,33 +390,6 @@ export default function ScramjetBrowserPanel({ open }: ScramjetBrowserPanelProps
   }, [activeTabId, engine, ready, tabs]);
 
   const activeFrame = frameRefs.current.get(activeTabId);
-
-  useEffect(() => {
-    if (!ready || !open) return;
-
-    lastBrowserActivityRef.current = performance.now();
-    const recoverAfterPause = () => {
-      const now = performance.now();
-      const pausedFor = now - lastBrowserActivityRef.current;
-      lastBrowserActivityRef.current = now;
-      if (pausedFor < 30_000 || now - lastRecoveryRef.current < 30_000) return;
-
-      lastRecoveryRef.current = now;
-      frameRefs.current.get(activeTabId)?.reload();
-    };
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === "visible") recoverAfterPause();
-    };
-    const intervalId = window.setInterval(recoverAfterPause, 10_000);
-
-    document.addEventListener("visibilitychange", handleVisibilityChange);
-    window.addEventListener("focus", recoverAfterPause);
-    return () => {
-      window.clearInterval(intervalId);
-      document.removeEventListener("visibilitychange", handleVisibilityChange);
-      window.removeEventListener("focus", recoverAfterPause);
-    };
-  }, [activeTabId, open, ready]);
 
   const syncTabAddress = (tabId: number) => {
     const frame = frameRefs.current.get(tabId);
