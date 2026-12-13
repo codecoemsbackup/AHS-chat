@@ -158,6 +158,44 @@ export default function ScramjetBrowserPanel({ open }: ScramjetBrowserPanelProps
   const [errorDetails, setErrorDetails] = useState("");
 
   useEffect(() => {
+    if (!open || !("wakeLock" in navigator)) return;
+
+    let active = true;
+    let wakeLock: WakeLockSentinel | null = null;
+    const requestWakeLock = async () => {
+      if (!active || document.visibilityState !== "visible") return;
+      if (wakeLock && !wakeLock.released) return;
+      wakeLock = null;
+      try {
+        wakeLock = await navigator.wakeLock.request("screen");
+        if (!active) {
+          await wakeLock.release();
+          wakeLock = null;
+          return;
+        }
+        wakeLock.addEventListener("release", () => {
+          wakeLock = null;
+        }, { once: true });
+      } catch (cause) {
+        console.warn("Could not keep the screen awake while the browser is open", cause);
+      }
+    };
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        void requestWakeLock();
+      }
+    };
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    void requestWakeLock();
+    return () => {
+      active = false;
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      if (wakeLock && !wakeLock.released) void wakeLock.release();
+    };
+  }, [open]);
+
+  useEffect(() => {
     frameRefs.current.forEach((frame) => frame.dispose());
     frameRefs.current.clear();
     runtimeRef.current?.dispose();
