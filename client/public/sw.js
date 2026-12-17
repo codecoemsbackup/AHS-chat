@@ -23,7 +23,7 @@ self.addEventListener("fetch", (event) => {
 
   if (requestUrl.pathname.startsWith("/sj1/")) {
     if (!scramjetV1) {
-      importScripts("/sj1/scramjet.all.js");
+      importScripts("/scramjet-v1/scramjet.all.js");
       scramjetV1 = new self.$scramjetLoadWorker().ScramjetServiceWorker();
     }
     event.respondWith(

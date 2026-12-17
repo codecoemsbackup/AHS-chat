@@ -305,9 +305,9 @@ export default function ScramjetBrowserPanel({ open }: ScramjetBrowserPanelProps
             const controller: ScramjetV1Controller = new ScramjetController({
               prefix: "/sj1/",
               files: {
-                wasm: "/sj1/scramjet.wasm.wasm",
-                all: "/sj1/scramjet.all.js",
-                sync: "/sj1/scramjet.sync.js",
+                wasm: "/scramjet-v1/scramjet.wasm.wasm",
+                all: "/scramjet-v1/scramjet.all.js",
+                sync: "/scramjet-v1/scramjet.sync.js",
               },
             });
             await controller.init();
