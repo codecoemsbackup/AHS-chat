@@ -17,6 +17,7 @@ import type {
   ScramjetFrame as ScramjetV1Frame,
 } from "@mercuryworkshop/scramjet-v1";
 import type { UVConfig } from "@titaniumnetwork-dev/ultraviolet/uv";
+import "@/styles/galaxy.css";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -247,7 +248,7 @@ export default function ScramjetBrowserPanel({ open }: ScramjetBrowserPanelProps
         stage = "service worker and engine startup";
         const [serviceWorker] = await Promise.all([
           (async () => {
-            await navigator.serviceWorker.register("/sw.js", {
+            await navigator.serviceWorker.register("/servy.js", {
               scope: "/",
               updateViaCache: "none",
             });
@@ -571,7 +572,7 @@ export default function ScramjetBrowserPanel({ open }: ScramjetBrowserPanelProps
 
   return (
     <div
-      className="flex min-h-0 flex-1 flex-col overflow-hidden text-[#ededed]"
+      className="galaxy-browser flex min-h-0 flex-1 flex-col overflow-hidden text-[#ededed]"
       style={{
         backgroundColor: "#000",
         "--proxy-chrome": "#2c2c2c",
@@ -653,7 +654,7 @@ export default function ScramjetBrowserPanel({ open }: ScramjetBrowserPanelProps
           onClick={() => activeFrame?.back()}
           className="h-[25px] w-[25px] text-[#a6a6a6] hover:bg-white/10"
         >
-          <ArrowLeft className="h-5 w-5" />
+          <img src="/galaxy/immutable/assets/left-arrow.4rlPdBTr.png" className="galaxy-nav-icon" alt="" />
         </Button>
         <Button
           type="button"
@@ -665,7 +666,7 @@ export default function ScramjetBrowserPanel({ open }: ScramjetBrowserPanelProps
           onClick={() => activeFrame?.forward()}
           className="h-[25px] w-[25px] text-[#a6a6a6] hover:bg-white/10"
         >
-          <ArrowRight className="h-5 w-5" />
+          <img src="/galaxy/immutable/assets/right-arrow.B9JBslLp.png" className="galaxy-nav-icon" alt="" />
         </Button>
         <Button
           type="button"
@@ -677,10 +678,10 @@ export default function ScramjetBrowserPanel({ open }: ScramjetBrowserPanelProps
           onClick={() => activeFrame?.reload()}
           className="h-[25px] w-[25px] text-[#a6a6a6] hover:bg-white/10"
         >
-          <RotateCw className="h-5 w-5" />
+          <img src="/galaxy/immutable/assets/reload.B95BoYTu.png" className="galaxy-nav-icon" alt="" />
         </Button>
         <div className="relative mx-[6px] flex flex-1 items-center">
-          <Search className="pointer-events-none absolute left-3 h-3 w-3 text-[#a6a6a6]" />
+          <img src="/galaxy/immutable/assets/s.DRMcG7Er.png" className="pointer-events-none absolute left-3 h-3 w-3 object-contain opacity-70" alt="" />
           <Input
             ref={addressInputRef}
             value={address === START_PAGE ? "" : address}
@@ -691,13 +692,13 @@ export default function ScramjetBrowserPanel({ open }: ScramjetBrowserPanelProps
             disabled={!ready}
             className="h-[30px] rounded-2xl border border-white/[0.08] bg-[#0c0c0c] pl-8 pr-10 text-white outline-none placeholder:text-[#a6a6a6]"
           />
-          <Star className="pointer-events-none absolute right-3 h-4 w-4 text-[#a6a6a6]" />
+          <img src="/galaxy/immutable/assets/star.DmUEWyVY.png" className="pointer-events-none absolute right-3 h-4 w-4 object-contain opacity-70" alt="" />
         </div>
         <Button type="button" variant="ghost" size="icon" title="Extensions" aria-label="Extensions" className="h-[25px] w-[25px] text-[#a6a6a6] hover:bg-white/10">
-          <Puzzle className="h-5 w-5" />
+          <img src="/galaxy/immutable/assets/puzzle.B1h4ivAh.png" className="galaxy-nav-icon" alt="" />
         </Button>
         <Button type="button" variant="ghost" size="icon" title="Menu" aria-label="Menu" className="h-[25px] w-[25px] text-[#a6a6a6] hover:bg-white/10">
-          <MoreHorizontal className="h-5 w-5" />
+          <img src="/galaxy/immutable/assets/more.BtSuDj8E.png" className="galaxy-nav-icon" alt="" />
         </Button>
       </form>
       {error ? (
@@ -734,7 +735,11 @@ export default function ScramjetBrowserPanel({ open }: ScramjetBrowserPanelProps
                   {clock.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}
                 </p>
                 <form className="relative flex w-full items-center" onSubmit={navigate}>
-                  <Search className="pointer-events-none absolute left-[18px] h-4 w-4 text-[#a6a6a6]" />
+                  <img
+                    src="/galaxy/immutable/assets/s.DRMcG7Er.png"
+                    className="pointer-events-none absolute left-[18px] h-4 w-4 object-contain opacity-45"
+                    alt=""
+                  />
                   <input
                     value={address === START_PAGE ? "" : address}
                     onChange={(event) => setAddress(event.target.value)}
@@ -746,13 +751,13 @@ export default function ScramjetBrowserPanel({ open }: ScramjetBrowserPanelProps
                 </form>
                 <div className="mt-[22px] grid grid-cols-6 gap-[20px] max-[560px]:grid-cols-2">
                   {[
-                    ["YouTube", "https://www.youtube.com/", "#ff0033"],
-                    ["Discord", "https://discord.com/app", "#5865f2"],
-                    ["Reddit", "https://www.reddit.com/", "#ff4500"],
-                    ["GeForce NOW", "https://play.geforcenow.com/", "#76b900"],
-                    ["GitHub", "https://github.com/", "#24292f"],
-                    ["Twitch", "https://www.twitch.tv/", "#9146ff"],
-                  ].map(([name, url, color]) => (
+                    ["YouTube", "https://www.youtube.com/", "/galaxy/icons/youtube.png"],
+                    ["Discord", "https://discord.com/app", "https://tinyurl.com/ybyjyzvk"],
+                    ["Reddit", "https://www.reddit.com/", "/galaxy/icons/reddit.png"],
+                    ["GeForce NOW", "https://play.geforcenow.com/", "/galaxy/icons/geforce.png"],
+                    ["GitHub", "https://github.com/", "/galaxy/icons/github.png"],
+                    ["Twitch", "https://www.twitch.tv/", "/galaxy/icons/twitch.png"],
+                  ].map(([name, url, icon]) => (
                     <button
                       key={name}
                       type="button"
@@ -761,11 +766,7 @@ export default function ScramjetBrowserPanel({ open }: ScramjetBrowserPanelProps
                       onClick={() => navigateTo(url)}
                       className="flex h-[60px] w-[60px] items-center justify-center rounded-[12px] border border-white/[0.08] bg-[#0c0c0c] transition hover:-translate-y-0.5 hover:border-white/[0.23] hover:bg-[#151515]"
                     >
-                      <span
-                        className="h-[30px] w-[30px] rounded-[7px]"
-                        style={{ backgroundColor: color }}
-                        aria-hidden="true"
-                      />
+                      <img src={icon} className="h-[30px] w-[30px] rounded-[5px] object-contain" alt="" />
                     </button>
                   ))}
                 </div>

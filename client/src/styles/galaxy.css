@@ -1,0 +1,50 @@
+@font-face {
+  font-family: fabrica;
+  src: url("/galaxy/assets/Fabrica-ZOjx.aqeN1J5F.otf") format("opentype");
+}
+
+@font-face {
+  font-family: gravity;
+  src: url("/galaxy/assets/GravityLight-66Ro.DScDeGev.otf") format("opentype");
+}
+
+@font-face {
+  font-family: nunito;
+  src: url("/galaxy/assets/NunitoExtralight-YzEeq.CN4YDqGr.ttf") format("truetype");
+}
+
+@font-face {
+  font-family: segoe;
+  src: url("/galaxy/assets/segoeuisl.CFNCUyLS.ttf") format("truetype");
+}
+
+@font-face {
+  font-family: aovel;
+  src: url("/galaxy/assets/AovelSansRounded-rdDL.BUfyDp2H.ttf") format("truetype");
+}
+
+.galaxy-browser {
+  --color-bg: #000;
+  --color-surface: #0c0c0c;
+  --color-surface-2: #151515;
+  --color-surface-3: #1e1e1e;
+  --color-chrome: #2c2c2c;
+  --color-text: #ededed;
+  --color-text-muted: #a6a6a6;
+  --color-text-subtle: #6e6e6e;
+  --color-border: rgba(255, 255, 255, .08);
+  --color-border-strong: rgba(255, 255, 255, .26);
+  --overlay-hover: rgba(255, 255, 255, .06);
+  --font-family-body: fabrica, sans-serif;
+  --font-family-heading: nunito, sans-serif;
+  font-family: var(--font-family-body);
+  color: var(--color-text);
+  background: var(--color-bg);
+}
+
+.galaxy-browser .galaxy-nav-icon {
+  height: 20px;
+  width: 20px;
+  object-fit: contain;
+  filter: brightness(.8);
+}
