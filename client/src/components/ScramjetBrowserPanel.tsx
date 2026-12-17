@@ -1,12 +1,14 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import {
   ArrowLeft,
   ArrowRight,
-  Home,
   LoaderCircle,
   Plus,
   RotateCw,
   Search,
+  Puzzle,
+  Star,
+  MoreHorizontal,
   X,
 } from "lucide-react";
 import type { Controller, Frame } from "@mercuryworkshop/scramjet-controller";
@@ -57,7 +59,7 @@ interface BrowserRuntime {
   dispose(): void;
 }
 
-const START_PAGE = "https://www.bing.com/";
+const START_PAGE = "galaxy://newtab";
 
 const scriptLoads = new Map<string, Promise<void>>();
 
@@ -156,6 +158,12 @@ export default function ScramjetBrowserPanel({ open }: ScramjetBrowserPanelProps
   const [status, setStatus] = useState("Starting secure browser connection...");
   const [error, setError] = useState("");
   const [errorDetails, setErrorDetails] = useState("");
+  const [clock, setClock] = useState(() => new Date());
+
+  useEffect(() => {
+    const intervalId = window.setInterval(() => setClock(new Date()), 1000);
+    return () => window.clearInterval(intervalId);
+  }, []);
 
   useEffect(() => {
     if (!open || !("wakeLock" in navigator)) return;
@@ -420,6 +428,7 @@ export default function ScramjetBrowserPanel({ open }: ScramjetBrowserPanelProps
 
     const tab = tabs.find((current) => current.id === activeTabId);
     if (!tab || frameRefs.current.has(tab.id)) return;
+    if (tab.address === START_PAGE) return;
     const element = iframeElementsRef.current.get(tab.id);
     if (!element) return;
     const frame = runtime.createFrame(element);
@@ -497,7 +506,13 @@ export default function ScramjetBrowserPanel({ open }: ScramjetBrowserPanelProps
     setAddress(url);
     setError("");
     setErrorDetails("");
-    activeFrame?.go(url);
+    if (url === START_PAGE) {
+      const frame = frameRefs.current.get(activeTabId);
+      frame?.dispose();
+      frameRefs.current.delete(activeTabId);
+    } else {
+      activeFrame?.go(url);
+    }
     setTabs((current) =>
       current.map((tab) => tab.id === activeTabId ? { ...tab, address: url } : tab),
     );
@@ -555,21 +570,37 @@ export default function ScramjetBrowserPanel({ open }: ScramjetBrowserPanelProps
   };
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div role="tablist" aria-label="Browser tabs" className="flex items-center gap-1 overflow-x-auto border-b px-2 pt-2">
+    <div
+      className="flex min-h-0 flex-1 flex-col overflow-hidden text-[#ededed]"
+      style={{
+        backgroundColor: "#000",
+        "--proxy-chrome": "#2c2c2c",
+      } as CSSProperties}
+    >
+      <div
+        role="tablist"
+        aria-label="Browser tabs"
+        className="flex h-[46px] shrink-0 items-center gap-0 overflow-x-auto px-[3px]"
+        style={{ backgroundColor: "#2c2c2c" }}
+      >
         {tabs.map((tab, index) => {
           let label = "New tab";
-          try {
-            label = new URL(tab.address).hostname.replace(/^www\./, "");
-          } catch {
-            // Keep the generic tab label for malformed addresses.
+          if (tab.address !== START_PAGE) {
+            try {
+              label = new URL(tab.address).hostname.replace(/^www\./, "");
+            } catch {
+              // Keep the generic tab label for malformed addresses.
+            }
           }
           return (
             <div
               key={tab.id}
-              className={`flex max-w-56 shrink-0 items-center rounded-t-md border border-b-0 ${
-                activeTabId === tab.id ? "bg-background" : "bg-muted/40"
+              className={`relative flex h-8 w-[190px] shrink-0 items-center ${
+                activeTabId === tab.id ? "rounded-t-lg" : ""
               }`}
+              style={{
+                backgroundColor: activeTabId === tab.id ? "#343434" : "transparent",
+              }}
             >
               <button
                 type="button"
@@ -577,7 +608,7 @@ export default function ScramjetBrowserPanel({ open }: ScramjetBrowserPanelProps
                 aria-selected={activeTabId === tab.id}
                 aria-label={`Tab ${index + 1}: ${label}`}
                 title={tab.address}
-                className="min-w-0 truncate px-3 py-2 text-sm"
+                className="flex h-full min-w-0 flex-1 items-center truncate px-2 text-left text-xs text-[#a6a6a6]"
                 onClick={() => activateTab(tab)}
               >
                 {label}
@@ -586,10 +617,10 @@ export default function ScramjetBrowserPanel({ open }: ScramjetBrowserPanelProps
                 type="button"
                 aria-label={`Close ${label} tab`}
                 title={`Close ${label} tab`}
-                className="mr-1 rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+                className="mr-1 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-xl leading-none text-[#ededed] hover:text-[#e5534b]"
                 onClick={() => closeTab(tab.id)}
               >
-                <X className="h-3.5 w-3.5" />
+                <span aria-hidden="true">×</span>
               </button>
             </div>
           );
@@ -602,38 +633,16 @@ export default function ScramjetBrowserPanel({ open }: ScramjetBrowserPanelProps
           title="New tab"
           disabled={!ready}
           onClick={() => createTab()}
+          className="ml-2 h-[30px] w-[30px] shrink-0 text-[25px] text-[#ededed] hover:bg-white/10"
         >
-          <Plus className="h-4 w-4" />
+          <Plus className="h-5 w-5" />
         </Button>
       </div>
-      <form className="flex min-w-0 items-center gap-1 border-b p-2" onSubmit={navigate}>
-        <Select
-          value={engine}
-          onValueChange={(value) => {
-            if (value === "uv" || value === "sj1" || value === "sj2") setEngine(value);
-          }}
-          disabled={loading}
-        >
-          <SelectTrigger aria-label="Proxy engine" className="w-36 shrink-0">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="uv">Ultraviolet</SelectItem>
-            <SelectItem value="sj1">SJ1</SelectItem>
-            <SelectItem value="sj2">SJ2</SelectItem>
-          </SelectContent>
-        </Select>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          aria-label="Go to home page"
-          title="Home"
-          disabled={!ready}
-          onClick={() => navigateTo(START_PAGE)}
-        >
-          <Home className="h-4 w-4" />
-        </Button>
+      <form
+        className="flex h-[45px] shrink-0 items-center px-[5px]"
+        style={{ backgroundColor: "#151515" }}
+        onSubmit={navigate}
+      >
         <Button
           type="button"
           variant="ghost"
@@ -642,8 +651,9 @@ export default function ScramjetBrowserPanel({ open }: ScramjetBrowserPanelProps
           title="Go back"
           disabled={!ready}
           onClick={() => activeFrame?.back()}
+          className="h-[25px] w-[25px] text-[#a6a6a6] hover:bg-white/10"
         >
-          <ArrowLeft className="h-4 w-4" />
+          <ArrowLeft className="h-5 w-5" />
         </Button>
         <Button
           type="button"
@@ -653,8 +663,9 @@ export default function ScramjetBrowserPanel({ open }: ScramjetBrowserPanelProps
           title="Go forward"
           disabled={!ready}
           onClick={() => activeFrame?.forward()}
+          className="h-[25px] w-[25px] text-[#a6a6a6] hover:bg-white/10"
         >
-          <ArrowRight className="h-4 w-4" />
+          <ArrowRight className="h-5 w-5" />
         </Button>
         <Button
           type="button"
@@ -664,20 +675,29 @@ export default function ScramjetBrowserPanel({ open }: ScramjetBrowserPanelProps
           title="Reload page"
           disabled={!ready}
           onClick={() => activeFrame?.reload()}
+          className="h-[25px] w-[25px] text-[#a6a6a6] hover:bg-white/10"
         >
-          <RotateCw className="h-4 w-4" />
+          <RotateCw className="h-5 w-5" />
         </Button>
-        <Input
-          ref={addressInputRef}
-          value={address}
-          onChange={(event) => setAddress(event.target.value)}
-          placeholder="Search or enter a website address"
-          aria-label="Search or enter a website address"
-          autoComplete="url"
-          disabled={!ready}
-        />
-        <Button type="submit" size="icon" aria-label="Go to address" disabled={!ready}>
-          <Search className="h-4 w-4" />
+        <div className="relative mx-[6px] flex flex-1 items-center">
+          <Search className="pointer-events-none absolute left-3 h-3 w-3 text-[#a6a6a6]" />
+          <Input
+            ref={addressInputRef}
+            value={address === START_PAGE ? "" : address}
+            onChange={(event) => setAddress(event.target.value)}
+            placeholder="Search"
+            aria-label="Search"
+            autoComplete="url"
+            disabled={!ready}
+            className="h-[30px] rounded-2xl border border-white/[0.08] bg-[#0c0c0c] pl-8 pr-10 text-white outline-none placeholder:text-[#a6a6a6]"
+          />
+          <Star className="pointer-events-none absolute right-3 h-4 w-4 text-[#a6a6a6]" />
+        </div>
+        <Button type="button" variant="ghost" size="icon" title="Extensions" aria-label="Extensions" className="h-[25px] w-[25px] text-[#a6a6a6] hover:bg-white/10">
+          <Puzzle className="h-5 w-5" />
+        </Button>
+        <Button type="button" variant="ghost" size="icon" title="Menu" aria-label="Menu" className="h-[25px] w-[25px] text-[#a6a6a6] hover:bg-white/10">
+          <MoreHorizontal className="h-5 w-5" />
         </Button>
       </form>
       {error ? (
@@ -696,22 +716,79 @@ export default function ScramjetBrowserPanel({ open }: ScramjetBrowserPanelProps
           {status}
         </div>
       ) : null}
-      {tabs.map((tab) => (
-        <iframe
-          key={tab.id}
-          ref={(element) => {
-            if (element) iframeElementsRef.current.set(tab.id, element);
-            else iframeElementsRef.current.delete(tab.id);
-          }}
-          title={`AHS-chat tab: ${tab.address}`}
-          className="min-h-0 w-full flex-1 border-0 bg-white"
-          allow="autoplay; fullscreen; picture-in-picture; encrypted-media; gamepad; pointer-lock"
-          allowFullScreen
-          referrerPolicy="no-referrer"
-          onLoad={() => handleFrameLoad(tab.id)}
-          hidden={activeTabId !== tab.id}
-        />
-      ))}
+      {tabs.map((tab) =>
+        tab.address === START_PAGE ? (
+          activeTabId === tab.id ? (
+            <main
+              key={tab.id}
+              className="relative flex min-h-0 flex-1 items-center justify-center overflow-auto bg-black"
+            >
+              <div className="absolute left-0 top-0 flex items-start gap-2">
+                <h1 className="ml-4 mt-4 text-[30px] font-extrabold leading-none text-[#ededed]">Galaxy</h1>
+                <span className="mt-[13px] rounded-full border border-white/[0.26] bg-black/50 px-[9px] py-[3px] text-[10px] font-bold uppercase text-white">v7</span>
+              </div>
+              <div className="flex w-full max-w-[600px] flex-col items-center px-5 pb-[14vh]">
+                <p className="mb-[26px] text-center text-[34px] font-bold leading-tight text-[#ededed]">
+                  {clock.getHours() < 12 ? "Good morning" : clock.getHours() < 18 ? "Good afternoon" : "Good evening"}
+                  {" · "}
+                  {clock.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}
+                </p>
+                <form className="relative flex w-full items-center" onSubmit={navigate}>
+                  <Search className="pointer-events-none absolute left-[18px] h-4 w-4 text-[#a6a6a6]" />
+                  <input
+                    value={address === START_PAGE ? "" : address}
+                    onChange={(event) => setAddress(event.target.value)}
+                    placeholder="Search"
+                    aria-label="Search"
+                    disabled={!ready}
+                    className="h-[52px] w-full rounded-[12px] border border-white/[0.08] bg-[#151515] px-[50px] text-[16px] text-[#ededed] outline-none placeholder:text-[#6e6e6e] focus:border-white/[0.26]"
+                  />
+                </form>
+                <div className="mt-[22px] grid grid-cols-6 gap-[20px] max-[560px]:grid-cols-2">
+                  {[
+                    ["YouTube", "https://www.youtube.com/", "#ff0033"],
+                    ["Discord", "https://discord.com/app", "#5865f2"],
+                    ["Reddit", "https://www.reddit.com/", "#ff4500"],
+                    ["GeForce NOW", "https://play.geforcenow.com/", "#76b900"],
+                    ["GitHub", "https://github.com/", "#24292f"],
+                    ["Twitch", "https://www.twitch.tv/", "#9146ff"],
+                  ].map(([name, url, color]) => (
+                    <button
+                      key={name}
+                      type="button"
+                      title={name}
+                      aria-label={name}
+                      onClick={() => navigateTo(url)}
+                      className="flex h-[60px] w-[60px] items-center justify-center rounded-[12px] border border-white/[0.08] bg-[#0c0c0c] transition hover:-translate-y-0.5 hover:border-white/[0.23] hover:bg-[#151515]"
+                    >
+                      <span
+                        className="h-[30px] w-[30px] rounded-[7px]"
+                        style={{ backgroundColor: color }}
+                        aria-hidden="true"
+                      />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </main>
+          ) : null
+        ) : (
+          <iframe
+            key={tab.id}
+            ref={(element) => {
+              if (element) iframeElementsRef.current.set(tab.id, element);
+              else iframeElementsRef.current.delete(tab.id);
+            }}
+            title={`AHS-chat tab: ${tab.address}`}
+            className="min-h-0 w-full flex-1 border-0 bg-white"
+            allow="autoplay; fullscreen; picture-in-picture; encrypted-media; gamepad; pointer-lock"
+            allowFullScreen
+            referrerPolicy="no-referrer"
+            onLoad={() => handleFrameLoad(tab.id)}
+            hidden={activeTabId !== tab.id}
+          />
+        ),
+      )}
     </div>
   );
 }
