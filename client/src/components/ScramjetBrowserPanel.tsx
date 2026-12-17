@@ -2,8 +2,8 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   ArrowLeft,
   ArrowRight,
+  Ellipsis,
   Home,
-  LoaderCircle,
   Plus,
   RotateCw,
   Search,
@@ -16,14 +16,15 @@ import type {
 } from "@mercuryworkshop/scramjet-v1";
 import type { UVConfig } from "@titaniumnetwork-dev/ultraviolet/uv";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Input } from "@/components/ui/input";
 
 declare global {
   interface Window {
@@ -153,7 +154,6 @@ export default function ScramjetBrowserPanel({ open }: ScramjetBrowserPanelProps
   const [engine, setEngine] = useState<BrowserEngine>("sj2");
   const [loading, setLoading] = useState(false);
   const [ready, setReady] = useState(false);
-  const [status, setStatus] = useState("Starting secure browser connection...");
   const [error, setError] = useState("");
   const [errorDetails, setErrorDetails] = useState("");
 
@@ -209,7 +209,6 @@ export default function ScramjetBrowserPanel({ open }: ScramjetBrowserPanelProps
       setLoading(true);
       setError("");
       setErrorDetails("");
-      setStatus("Starting secure browser connection...");
       let stage = "browser authorization";
       try {
         const tokenResponse = await fetch("/api/browser/wisp-token", {
@@ -385,7 +384,6 @@ export default function ScramjetBrowserPanel({ open }: ScramjetBrowserPanelProps
         }
         runtimeRef.current = runtime;
         setReady(true);
-        setStatus("");
       } catch (initializationError) {
         if (!active) return;
         const message =
@@ -398,7 +396,6 @@ export default function ScramjetBrowserPanel({ open }: ScramjetBrowserPanelProps
             ? initializationError.stack || `${initializationError.name}: ${message}`
             : String(initializationError),
         );
-        setStatus("");
       } finally {
         if (active) setLoading(false);
       }
@@ -607,22 +604,6 @@ export default function ScramjetBrowserPanel({ open }: ScramjetBrowserPanelProps
         </Button>
       </div>
       <form className="flex min-w-0 items-center gap-1 border-b p-2" onSubmit={navigate}>
-        <Select
-          value={engine}
-          onValueChange={(value) => {
-            if (value === "uv" || value === "sj1" || value === "sj2") setEngine(value);
-          }}
-          disabled={loading}
-        >
-          <SelectTrigger aria-label="Proxy engine" className="w-36 shrink-0">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="uv">Ultraviolet</SelectItem>
-            <SelectItem value="sj1">SJ1</SelectItem>
-            <SelectItem value="sj2">SJ2</SelectItem>
-          </SelectContent>
-        </Select>
         <Button
           type="button"
           variant="ghost"
@@ -679,6 +660,33 @@ export default function ScramjetBrowserPanel({ open }: ScramjetBrowserPanelProps
         <Button type="submit" size="icon" aria-label="Go to address" disabled={!ready}>
           <Search className="h-4 w-4" />
         </Button>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label="Browser options"
+              title="Browser options"
+              disabled={loading}
+            >
+              <Ellipsis className="h-4 w-4" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuLabel>Proxy engine</DropdownMenuLabel>
+            <DropdownMenuRadioGroup
+              value={engine}
+              onValueChange={(value) => {
+                if (value === "uv" || value === "sj1" || value === "sj2") setEngine(value);
+              }}
+            >
+              <DropdownMenuRadioItem value="sj2" disabled={loading}>SJ2</DropdownMenuRadioItem>
+              <DropdownMenuRadioItem value="sj1" disabled={loading}>SJ1</DropdownMenuRadioItem>
+              <DropdownMenuRadioItem value="uv" disabled={loading}>Ultraviolet</DropdownMenuRadioItem>
+            </DropdownMenuRadioGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </form>
       {error ? (
         <div role="alert" className="border-b border-destructive/30 bg-destructive/10 px-4 py-2 text-sm text-destructive">
@@ -689,11 +697,6 @@ export default function ScramjetBrowserPanel({ open }: ScramjetBrowserPanelProps
               <pre className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap">{errorDetails}</pre>
             </details>
           )}
-        </div>
-      ) : status ? (
-        <div aria-live="polite" className="border-b px-4 py-2 text-sm text-muted-foreground">
-          {loading && <LoaderCircle className="mr-2 inline h-4 w-4 animate-spin" />}
-          {status}
         </div>
       ) : null}
       {tabs.map((tab) => (
