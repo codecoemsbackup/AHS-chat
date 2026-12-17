@@ -3,7 +3,6 @@ importScripts("/glass/glass.config.js");
 importScripts("/glass/glass.sw.js");
 importScripts("/poly/polygon.all.js");
 importScripts("/hive/prism.sw.js");
-importScripts("/controller/controller.sw.js");
 
 /*
  * Create cinnabar's (polygon's) database before cinnabar's worker touches it.
@@ -63,10 +62,6 @@ async function handleRequest(event) {
 }
 
 self.addEventListener("fetch", (event) => {
-  if (typeof self.$scramjetController !== "undefined" && self.$scramjetController.shouldRoute(event)) {
-    event.respondWith(self.$scramjetController.route(event));
-    return;
-  }
   if (typeof $cinnabarController !== "undefined" && $cinnabarController.shouldRoute(event)) {
     event.respondWith($cinnabarController.route(event));
     return;

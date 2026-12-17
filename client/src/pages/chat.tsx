@@ -1797,6 +1797,34 @@ export default function ChatPage() {
         }}
       >
         <DialogContent className="flex h-[calc(100dvh-1rem)] max-h-none w-[calc(100vw-1rem)] max-w-none flex-col gap-0 overflow-hidden p-0">
+          <DialogHeader className="border-b px-4 py-3 pr-16">
+            <div className="flex items-center justify-between gap-4">
+              <DialogTitle>AHS-chat</DialogTitle>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label="Open AHS-chat in a new tab"
+                    title="Open in new tab"
+                  >
+                    <ExternalLink className="h-4 w-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem onSelect={() => openBrowserTab(false)}>
+                    <ExternalLink className="h-4 w-4" />
+                    Open in a new tab
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => openBrowserTab(true)}>
+                    <PanelTop className="h-4 w-4" />
+                    Open in about:blank
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+            <DialogDescription className="sr-only">AHS-chat</DialogDescription>
+          </DialogHeader>
           <ScramjetBrowserPanel open={scramjetOpen} />
         </DialogContent>
       </Dialog>
